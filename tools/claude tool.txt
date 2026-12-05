@@ -1,0 +1,105 @@
+Using Python 3.13.17
+Installed Pythons according to the py launcher:
+ -V:3.14 *        C:\Users\Admin\AppData\Local\Python\pythoncore-3.14-64\python.exe
+ -V:3.13          C:\Users\Admin\AppData\Local\Programs\Python\Python313\python.exe
+Existing whisper-env uses an unsuitable Python version - recreating it.
+Creating environment in C:\VideoAIStudio\tools\whisper-env ...
+Installing faster-whisper - this downloads a few hundred MB ...
+Requirement already satisfied: pip in .\whisper-env\Lib\site-packages (26.2.2)
+Collecting pip
+  Using cached pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+Using cached pip-26.3-py3-none-any.whl (2.0 MB)
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 26.2.2
+    Uninstalling pip-26.2.2:
+      Successfully uninstalled pip-26.2.2
+Successfully installed pip-26.3
+Collecting faster-whisper
+  Using cached faster_whisper-1.2.1-py3-none-any.whl.metadata (16 kB)
+Collecting av<14
+  Downloading av-13.1.0-cp313-cp313-win_amd64.whl.metadata (4.6 kB)
+Collecting ctranslate2<5,>=4.0 (from faster-whisper)
+  Downloading ctranslate2-4.9.1-cp313-cp313-win_amd64.whl.metadata (11 kB)
+Collecting huggingface-hub>=0.21 (from faster-whisper)
+  Using cached huggingface_hub-2.4.0-py3-none-any.whl.metadata (16 kB)
+Collecting tokenizers<1,>=0.13 (from faster-whisper)
+  Using cached tokenizers-0.23.3-cp310-abi3-win_amd64.whl.metadata (10 kB)
+Collecting onnxruntime<2,>=1.14 (from faster-whisper)
+  Downloading onnxruntime-1.32.0-cp313-cp313-win_amd64.whl.metadata (6.1 kB)
+Collecting tqdm (from faster-whisper)
+  Using cached tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting numpy (from ctranslate2<5,>=4.0->faster-whisper)
+  Downloading numpy-2.5.5-cp313-cp313-win_amd64.whl.metadata (6.6 kB)
+Collecting pyyaml<7,>=5.3 (from ctranslate2<5,>=4.0->faster-whisper)
+  Downloading pyyaml-6.0.4-cp313-cp313-win_amd64.whl.metadata (2.4 kB)
+Collecting flatbuffers (from onnxruntime<2,>=1.14->faster-whisper)
+  Using cached flatbuffers-25.12.19-py2.py3-none-any.whl.metadata (1.0 kB)
+Collecting packaging (from onnxruntime<2,>=1.14->faster-whisper)
+  Using cached packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+Collecting protobuf>=4.25.8 (from onnxruntime<2,>=1.14->faster-whisper)
+  Using cached protobuf-7.36.2-cp310-abi3-win_amd64.whl.metadata (595 bytes)
+Collecting click<9.0.0,>=8.4.2 (from huggingface-hub>=0.21->faster-whisper)
+  Using cached click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting filelock>=3.10.0 (from huggingface-hub>=0.21->faster-whisper)
+  Using cached filelock-4.3.1-py3-none-any.whl.metadata (2.3 kB)
+Collecting fsspec>=2023.5.0 (from huggingface-hub>=0.21->faster-whisper)
+  Using cached fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting hf-xet<2.0.0,>=1.6.0 (from huggingface-hub>=0.21->faster-whisper)
+  Using cached hf_xet-1.8.0-cp38-abi3-win_amd64.whl.metadata (4.9 kB)
+Collecting httpx2<3,>=2.0.0 (from huggingface-hub>=0.21->faster-whisper)
+  Using cached httpx2-2.16.2-py3-none-any.whl.metadata (10.0 kB)
+Collecting typing-extensions>=4.1.0 (from huggingface-hub>=0.21->faster-whisper)
+  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting anyio>=4.10 (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper)
+  Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting httpcore2==2.16.2 (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper)
+  Using cached httpcore2-2.16.2-py3-none-any.whl.metadata (28 kB)
+Collecting idna>=3.18 (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper)
+  Using cached idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting truststore>=0.10 (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper)
+  Using cached truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+Collecting h11>=0.16 (from httpcore2==2.16.2->httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper)
+  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting colorama (from tqdm->faster-whisper)
+  Using cached colorama-0.4.6-py2.py3-none-any.whl.metadata (17 kB)
+Downloading av-13.1.0-cp313-cp313-win_amd64.whl (25.8 MB)
+   ---------------------------------------- 25.8/25.8 MB 21.4 MB/s  0:00:01
+Using cached faster_whisper-1.2.1-py3-none-any.whl (1.1 MB)
+Downloading ctranslate2-4.9.1-cp313-cp313-win_amd64.whl (23.1 MB)
+   ---------------------------------------- 23.1/23.1 MB 21.3 MB/s  0:00:01
+Downloading onnxruntime-1.32.0-cp313-cp313-win_amd64.whl (16.7 MB)
+   ---------------------------------------- 16.7/16.7 MB 22.4 MB/s  0:00:00
+Downloading pyyaml-6.0.4-cp313-cp313-win_amd64.whl (154 kB)
+Using cached tokenizers-0.23.3-cp310-abi3-win_amd64.whl (2.9 MB)
+Using cached huggingface_hub-2.4.0-py3-none-any.whl (857 kB)
+Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Using cached hf_xet-1.8.0-cp38-abi3-win_amd64.whl (3.9 MB)
+Using cached httpx2-2.16.2-py3-none-any.whl (97 kB)
+Using cached httpcore2-2.16.2-py3-none-any.whl (85 kB)
+Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Using cached filelock-4.3.1-py3-none-any.whl (244 kB)
+Using cached fsspec-2026.9.0-py3-none-any.whl (221 kB)
+Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Using cached idna-3.20-py3-none-any.whl (69 kB)
+Downloading numpy-2.5.5-cp313-cp313-win_amd64.whl (12.6 MB)
+   ---------------------------------------- 12.6/12.6 MB 19.0 MB/s  0:00:00
+Using cached packaging-26.3-py3-none-any.whl (129 kB)
+Using cached protobuf-7.36.2-cp310-abi3-win_amd64.whl (456 kB)
+Using cached tqdm-4.70.1-py3-none-any.whl (80 kB)
+Using cached truststore-0.10.5-py3-none-any.whl (19 kB)
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Using cached colorama-0.4.6-py2.py3-none-any.whl (25 kB)
+Using cached flatbuffers-25.12.19-py2.py3-none-any.whl (26 kB)
+Installing collected packages: flatbuffers, typing-extensions, truststore, pyyaml, protobuf, packaging, numpy, idna, hf-xet, h11, fsspec, filelock, colorama, click, av, tqdm, onnxruntime, httpcore2, ctranslate2, anyio, httpx2, huggingface-hub, tokenizers, faster-whisper
+
+Successfully installed anyio-4.16.0 av-13.1.0 click-8.5.1 colorama-0.4.6 ctranslate2-4.9.1 faster-whisper-1.2.1 filelock-4.3.1 flatbuffers-25.12.19 fsspec-2026.9.0 h11-0.16.0 hf-xet-1.8.0 httpcore2-2.16.2 httpx2-2.16.2 huggingface-hub-2.4.0 idna-3.20 numpy-2.5.5 onnxruntime-1.32.0 packaging-26.3 protobuf-7.36.2 pyyaml-6.0.4 tokenizers-0.23.3 tqdm-4.70.1 truststore-0.10.5 typing-extensions-4.16.0
+
+DONE. In VideoAI Studio, open Settings - Transcript and set
+"faster-whisper python" to:
+C:\VideoAIStudio\tools\whisper-env\Scripts\python.exe
+hyper frame của heygen
+remotion skill
+VieNeu TTS
+claude code video toolkit
+

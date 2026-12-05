@@ -1,0 +1,50 @@
+Using Python 3.13.17
+Installed Pythons according to the py launcher:
+ -V:3.14 *        C:\Users\Admin\AppData\Local\Python\pythoncore-3.14-64\python.exe
+ -V:3.13          C:\Users\Admin\AppData\Local\Programs\Python\Python313\python.exe
+Installing faster-whisper - this downloads a few hundred MB ...
+Requirement already satisfied: pip in .\whisper-env\Lib\site-packages (26.3)
+Requirement already satisfied: faster-whisper in .\whisper-env\Lib\site-packages (1.2.1)
+Requirement already satisfied: av<14 in .\whisper-env\Lib\site-packages (13.1.0)
+Collecting nvidia-cublas-cu12==12.9.2.10
+  Downloading nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl.metadata (1.8 kB)
+Collecting nvidia-cudnn-cu12==9.28.1.4
+  Downloading nvidia_cudnn_cu12-9.28.1.4-py3-none-win_amd64.whl.metadata (943 bytes)
+Collecting nvidia-cuda-nvrtc-cu12 (from nvidia-cublas-cu12==12.9.2.10)
+  Downloading nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-win_amd64.whl.metadata (1.7 kB)
+Requirement already satisfied: ctranslate2<5,>=4.0 in .\whisper-env\Lib\site-packages (from faster-whisper) (4.9.1)
+Requirement already satisfied: huggingface-hub>=0.21 in .\whisper-env\Lib\site-packages (from faster-whisper) (2.4.0)
+Requirement already satisfied: tokenizers<1,>=0.13 in .\whisper-env\Lib\site-packages (from faster-whisper) (0.23.3)
+Requirement already satisfied: onnxruntime<2,>=1.14 in .\whisper-env\Lib\site-packages (from faster-whisper) (1.32.0)
+Requirement already satisfied: tqdm in .\whisper-env\Lib\site-packages (from faster-whisper) (4.70.1)
+Requirement already satisfied: numpy in .\whisper-env\Lib\site-packages (from ctranslate2<5,>=4.0->faster-whisper) (2.5.5)
+Requirement already satisfied: pyyaml<7,>=5.3 in .\whisper-env\Lib\site-packages (from ctranslate2<5,>=4.0->faster-whisper) (6.0.4)
+Requirement already satisfied: flatbuffers in .\whisper-env\Lib\site-packages (from onnxruntime<2,>=1.14->faster-whisper) (25.12.19)
+Requirement already satisfied: packaging in .\whisper-env\Lib\site-packages (from onnxruntime<2,>=1.14->faster-whisper) (26.3)
+Requirement already satisfied: protobuf>=4.25.8 in .\whisper-env\Lib\site-packages (from onnxruntime<2,>=1.14->faster-whisper) (7.36.2)
+Requirement already satisfied: click<9.0.0,>=8.4.2 in .\whisper-env\Lib\site-packages (from huggingface-hub>=0.21->faster-whisper) (8.5.1)
+Requirement already satisfied: filelock>=3.10.0 in .\whisper-env\Lib\site-packages (from huggingface-hub>=0.21->faster-whisper) (4.3.1)
+Requirement already satisfied: fsspec>=2023.5.0 in .\whisper-env\Lib\site-packages (from huggingface-hub>=0.21->faster-whisper) (2026.9.0)
+Requirement already satisfied: hf-xet<2.0.0,>=1.6.0 in .\whisper-env\Lib\site-packages (from huggingface-hub>=0.21->faster-whisper) (1.8.0)
+Requirement already satisfied: httpx2<3,>=2.0.0 in .\whisper-env\Lib\site-packages (from huggingface-hub>=0.21->faster-whisper) (2.16.2)
+Requirement already satisfied: typing-extensions>=4.1.0 in .\whisper-env\Lib\site-packages (from huggingface-hub>=0.21->faster-whisper) (4.16.0)
+Requirement already satisfied: anyio>=4.10 in .\whisper-env\Lib\site-packages (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper) (4.16.0)
+Requirement already satisfied: httpcore2==2.16.2 in .\whisper-env\Lib\site-packages (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper) (2.16.2)
+Requirement already satisfied: idna>=3.18 in .\whisper-env\Lib\site-packages (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper) (3.20)
+Requirement already satisfied: truststore>=0.10 in .\whisper-env\Lib\site-packages (from httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper) (0.10.5)
+Requirement already satisfied: h11>=0.16 in .\whisper-env\Lib\site-packages (from httpcore2==2.16.2->httpx2<3,>=2.0.0->huggingface-hub>=0.21->faster-whisper) (0.16.0)
+Requirement already satisfied: colorama in .\whisper-env\Lib\site-packages (from tqdm->faster-whisper) (0.4.6)
+Downloading nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl (553.2 MB)
+   ---------------------------------------- 553.2/553.2 MB 18.1 MB/s  0:00:36
+Downloading nvidia_cudnn_cu12-9.28.1.4-py3-none-win_amd64.whl (696.3 MB)
+   ---------------------------------------- 696.3/696.3 MB 21.4 MB/s  0:00:31
+Downloading nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-win_amd64.whl (76.4 MB)
+   ---------------------------------------- 76.4/76.4 MB 22.1 MB/s  0:00:03
+Installing collected packages: nvidia-cuda-nvrtc-cu12, nvidia-cublas-cu12, nvidia-cudnn-cu12
+
+Successfully installed nvidia-cublas-cu12-12.9.2.10 nvidia-cuda-nvrtc-cu12-12.9.86 nvidia-cudnn-cu12-9.28.1.4
+
+DONE. In VideoAI Studio, open Settings - Transcript and set
+"faster-whisper python" to:
+C:\VideoAIStudio\tools\whisper-env\Scripts\python.exe
+
