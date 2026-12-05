@@ -53,36 +53,10 @@ import {
   enqueueTimeline,
 } from '@/lib/jobRunner'
 import { toFileUrl } from '@/lib/files'
+import { TimelinePreview, previewCssFilter } from './TimelinePreview'
 import type { VideoFile } from '@/types'
 
 const VIDEO_EXTS = ['mp4', 'mov', 'mkv', 'avi', 'webm', 'flv', 'wmv']
-
-/** CSS preview of a timeline color filter (v0.4.1). This is a
- * live approximation of the LUT for the preview only — the
- * Build Movie render uses the real .cube file. Values lerp
- * toward neutral by strength, so 0% = no visible change. */
-function previewCssFilter(
-  filter: ClipFilter | undefined,
-  strength: number
-): string {
-  if (!filter || filter === 'none') return 'none'
-  const s = Math.max(0, Math.min(100, strength)) / 100
-  const lerp = (from: number, to: number) => from + (to - from) * s
-  switch (filter) {
-    case 'warm-cinematic':
-      return `sepia(${lerp(0, 0.28).toFixed(2)}) saturate(${lerp(1, 1.18).toFixed(2)}) hue-rotate(${lerp(0, -10).toFixed(0)}deg) contrast(${lerp(1, 1.03).toFixed(2)})`
-    case 'colorful':
-      return `saturate(${lerp(1, 1.4).toFixed(2)}) contrast(${lerp(1, 1.1).toFixed(2)})`
-    case 'clean-natural':
-      return `saturate(${lerp(1, 1.08).toFixed(2)}) contrast(${lerp(1, 1.03).toFixed(2)}) brightness(${lerp(1, 1.02).toFixed(2)})`
-    case 'film-fade':
-      return `sepia(${lerp(0, 0.18).toFixed(2)}) contrast(${lerp(1, 0.9).toFixed(2)}) brightness(${lerp(1, 1.06).toFixed(2)}) saturate(${lerp(1, 0.9).toFixed(2)})`
-    case 'monochrome':
-      return `grayscale(${lerp(0, 1).toFixed(2)})`
-    default:
-      return 'none'
-  }
-}
 
 /** Vietnamese label for a clip filter (None when unset). */
 function filterLabel(filter: ClipFilter | undefined): string {
@@ -329,6 +303,10 @@ export const TimelineEditor: FC<TimelineEditorProps> = ({ onMessage }) => {
   const [pxPerSec, setPxPerSec] = useState(14)
   const [playhead, setPlayhead] = useState(0)
   const [playing, setPlaying] = useState(false)
+  // Live preview session (v0.4.6): each play press mounts a
+  // fresh TimelinePreview starting at previewStart.
+  const [playSession, setPlaySession] = useState(0)
+  const [previewStart, setPreviewStart] = useState(0)
   const [activeClipId, setActiveClipId] = useState<string | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -439,6 +417,12 @@ export const TimelineEditor: FC<TimelineEditorProps> = ({ onMessage }) => {
   const seekTo = (t: number) => {
     const clamped = Math.max(0, Math.min(t, Math.max(total - 0.05, 0)))
     setPlayhead(clamped)
+    if (playingRef.current) {
+      // Restart the live preview at the new position.
+      setPreviewStart(clamped)
+      setPlaySession((s) => s + 1)
+      return
+    }
     const clip = clipAt(clamped)
     if (!clip) return
     const local = clip.trimStart + Math.max(0, clamped - clip.offset)
@@ -453,15 +437,19 @@ export const TimelineEditor: FC<TimelineEditorProps> = ({ onMessage }) => {
   const setPlayingBoth = (on: boolean) => {
     playingRef.current = on
     setPlaying(on)
-    const v = videoRef.current
-    if (!v) return
     if (on) {
-      if (activeClip && (v.currentTime < activeClip.trimStart || v.currentTime >= activeClip.trimEnd - 0.05)) {
-        seekTo(playhead >= total - 0.05 ? 0 : playhead)
-      }
-      void v.play().catch(() => undefined)
+      // Live preview (v0.4.6): TimelinePreview plays the
+      // timeline with transitions and mixed audio lanes.
+      setPreviewStart(playhead >= total - 0.05 ? 0 : playhead)
+      setPlaySession((s) => s + 1)
     } else {
-      v.pause()
+      // Back to the single-clip scrub view at the playhead.
+      const clip = clipAt(playhead)
+      if (clip) {
+        pendingSeekRef.current =
+          clip.trimStart + Math.max(0, playhead - clip.offset)
+        setActiveClipId(clip.id)
+      }
     }
   }
 
@@ -1033,7 +1021,23 @@ export const TimelineEditor: FC<TimelineEditorProps> = ({ onMessage }) => {
       {/* Preview + Inspector */}
       <div className="flex gap-4 flex-wrap mb-3">
         <div className="bg-black rounded-lg overflow-hidden border border-gray-700 w-[300px] shrink-0">
-          {activeClip ? (
+          {playing ? (
+            <TimelinePreview
+              key={playSession}
+              videoClips={videoClips}
+              audioClips={audioClips}
+              laneOffsets={laneOffsets}
+              laneVolumes={laneVolumes}
+              laneFades={laneFades}
+              originalVolume={originalVolume}
+              videoFadeIn={videoFadeIn}
+              videoFadeOut={videoFadeOut}
+              ducking={ducking}
+              startEditorTime={previewStart}
+              onPlayheadChange={setPlayhead}
+              onEnded={() => setPlayingBoth(false)}
+            />
+          ) : activeClip ? (
             <video
               key={activeClip.id}
               ref={videoRef}

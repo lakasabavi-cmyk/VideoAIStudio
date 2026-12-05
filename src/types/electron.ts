@@ -56,6 +56,7 @@ export interface ElectronAPI {
       format: string
       duration: number
       bitrate: number
+      size?: number
       width: number
       height: number
       fps: number

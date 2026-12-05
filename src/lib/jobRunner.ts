@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { useRenderQueue } from '@/stores/renderQueue'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { useVideoStore } from '@/stores/videoStore'
 import type { ProcessResult } from '@/types/ipc'
 import type { RenderJob, RenderJobKind, VideoFile } from '@/types'
 import {
@@ -48,6 +49,75 @@ function hookProgress() {
 function enqueue(job: RenderJob) {
   useRenderQueue.getState().addJob(job)
   void processQueue()
+}
+
+/** Job kinds whose output is a finished video file. Their
+ * outputs join the Import list automatically (v0.4.6), so a
+ * built movie can go straight to Upscale without a manual
+ * re-import. Excluded: get-last-frame / timeline (PNG),
+ * transcribe (sidecar), split (parts folder). */
+const AUTO_IMPORT_KINDS = new Set<RenderJobKind>([
+  'remove-silence',
+  'adjust-volume',
+  'add-music',
+  'merge',
+  'drop-frames',
+  'upscale',
+  'trim',
+  'crop',
+  'speed',
+  'transform',
+  'compose',
+  'transcript-cuts',
+  'burn-subtitles',
+  'color-grade',
+  'export',
+])
+
+const VIDEO_EXT_RE = /\.(mp4|mov|mkv|avi|webm|flv|wmv)$/i
+
+/**
+ * Register a finished job's output in the video library:
+ * fresh metadata from ffprobe, de-duplicated by path (a
+ * re-render of the same output refreshes its entry instead
+ * of duplicating it), and made the Current Video so the
+ * next step (Upscale, Color Grade, ...) is one click away.
+ */
+async function autoImportOutput(job: RenderJob, outputPath: string) {
+  if (!AUTO_IMPORT_KINDS.has(job.kind)) return
+  if (!VIDEO_EXT_RE.test(outputPath)) return
+  try {
+    const result = await window.electronAPI.getVideoMetadata(outputPath)
+    if (!result.success || !result.data) return
+    const meta = result.data
+    const name = outputPath.split(/[\\/]/).pop() || outputPath
+    const store = useVideoStore.getState()
+    const existing = store.videos.find((v) => v.path === outputPath)
+    const video: VideoFile = {
+      id: existing?.id ?? uuidv4(),
+      path: outputPath,
+      name,
+      duration: meta.duration ?? 0,
+      width: meta.width ?? 0,
+      height: meta.height ?? 0,
+      fps: meta.fps ?? 0,
+      codec: meta.codec ?? 'unknown',
+      bitrate: `${((meta.bitrate ?? 0) / 1000000).toFixed(2)} Mbps`,
+      size: meta.size ?? existing?.size ?? 0,
+      createdAt: existing?.createdAt ?? new Date(),
+    }
+    if (existing) {
+      useVideoStore.setState({
+        videos: store.videos.map((v) => (v.id === existing.id ? video : v)),
+      })
+    } else {
+      store.addVideo(video)
+    }
+    store.setCurrentVideo(video)
+  } catch {
+    /* auto-import is a convenience; the output file exists
+       regardless and can still be imported manually */
+  }
 }
 
 function baseJob(
@@ -198,6 +268,7 @@ export const ESRGAN_MODEL_SCALES: Record<string, 2 | 3 | 4> = {
   'realesr-animevideov3-x2': 2,
   'realesr-animevideov3-x3': 3,
   'realesr-animevideov3-x4': 4,
+  'realesrgan-x2plus': 2,
   'realesrgan-x4plus': 4,
   'realesrgan-x4plus-anime': 4,
   'realesrnet-x4plus': 4,
@@ -710,6 +781,9 @@ async function processQueue() {
         finishedAt: new Date(),
         updatedAt: new Date(),
       })
+      if (result.success && result.outputPath) {
+        await autoImportOutput(job, result.outputPath)
+      }
     }
   } catch (error) {
     const message = (error as Error).message

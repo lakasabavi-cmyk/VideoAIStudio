@@ -35,6 +35,8 @@ export interface VideoMetadata {
   format: string
   duration: number
   bitrate: number
+  /** File size in bytes (ffprobe format.size). */
+  size?: number
   width: number
   height: number
   fps: number
@@ -153,6 +155,10 @@ export class FFmpegService {
           format: metadata.format.format_name || 'unknown',
           duration: metadata.format.duration || 0,
           bitrate: metadata.format.bit_rate || 0,
+          size:
+            typeof metadata.format.size === 'number'
+              ? metadata.format.size
+              : undefined,
           width: stream.width || 0,
           height: stream.height || 0,
           fps: parseFrameRate(stream.avg_frame_rate || stream.r_frame_rate),
@@ -2320,6 +2326,7 @@ export class FFmpegService {
       'realesr-animevideov3-x2': 2,
       'realesr-animevideov3-x3': 3,
       'realesr-animevideov3-x4': 4,
+      'realesrgan-x2plus': 2,
       'realesrgan-x4plus': 4,
       'realesrgan-x4plus-anime': 4,
       'realesrnet-x4plus': 4,

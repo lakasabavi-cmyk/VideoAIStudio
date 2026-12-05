@@ -339,6 +339,7 @@ export const Settings: FC = () => {
                   <option value="realesr-animevideov3-x2">realesr-animevideov3-x2 · 2x · light video model (fast, can look plastic)</option>
                   <option value="realesr-animevideov3-x3">realesr-animevideov3-x3 · 3x · light video model (fast, can look plastic)</option>
                   <option value="realesr-animevideov3-x4">realesr-animevideov3-x4 · 4x · light video model (fast, can look plastic)</option>
+                  <option value="realesrgan-x2plus">realesrgan-x2plus · 2x · photo model (official x2plus — needs the x2plus .param/.bin in the models folder)</option>
                   <option value="realesrgan-x4plus">realesrgan-x4plus · 4x · photo model, most detail, slowest</option>
                   <option value="realesrgan-x4plus-anime">realesrgan-x4plus-anime · 4x · lighter photo model (drawn / AI content)</option>
                   <option value="realesrnet-x4plus">realesrnet-x4plus · 4x · photo model without GAN texture (smoother)</option>
