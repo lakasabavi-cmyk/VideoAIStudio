@@ -12,10 +12,12 @@ import {
   enqueueExport,
   enqueueUpscale,
   enqueueColorGrade,
+  enqueueDropFrames,
 } from '@/lib/jobRunner'
 import { BUILTIN_LUTS, LUT_CUSTOM, LUT_NONE } from '@/lib/luts'
 import type { VideoFile } from '@/types'
-import { Trash2, VolumeX, Volume2, Music, Download, Image, Scaling, Palette } from 'lucide-react'
+import type { ScanDuplicatesResult } from '@/types/ipc'
+import { Trash2, VolumeX, Volume2, Music, Download, Image, Scaling, Palette, CopyCheck, Scissors } from 'lucide-react'
 
 export const Dashboard: FC = () => {
   const { videos, currentVideo, removeVideo, setCurrentVideo } = useVideoStore()
@@ -31,6 +33,55 @@ export const Dashboard: FC = () => {
   const [gradeStrength, setGradeStrength] = useState(70)
   const [gradeCustomPath, setGradeCustomPath] = useState<string | null>(null)
   const [gradeCustomName, setGradeCustomName] = useState<string | null>(null)
+
+  // Duplicate Frames panel (v0.4.5): scan a joined video for
+  // duplicate frames at clip joins, then cut the confirmed
+  // duplicates (output .dedup.mp4).
+  const [dupVideo, setDupVideo] = useState<VideoFile | null>(null)
+  const [dupScan, setDupScan] = useState<ScanDuplicatesResult | null>(null)
+  const [dupScanning, setDupScanning] = useState(false)
+
+  const openDupPanel = (video: VideoFile) => {
+    setDupVideo(video)
+    setDupScan(null)
+  }
+
+  const handleScanDuplicates = async () => {
+    if (!dupVideo) return
+    setDupScanning(true)
+    setDupScan(null)
+    try {
+      const result = await window.electronAPI.scanDuplicates({
+        videoPath: dupVideo.path,
+      })
+      setDupScan(result)
+      if (!result.success) {
+        setActionMessage(
+          `Duplicate scan failed: ${result.error ?? 'unknown error'}`
+        )
+      }
+    } catch (error) {
+      setActionMessage(
+        `Duplicate scan failed: ${error instanceof Error ? error.message : String(error)}`
+      )
+    } finally {
+      setDupScanning(false)
+    }
+  }
+
+  const duplicateIndexes = (dupScan?.duplicates ?? []).flatMap((run) =>
+    Array.from({ length: run.frameCount - 1 }, (_, i) => run.frameIndex + 1 + i)
+  )
+
+  const handleCutDuplicates = () => {
+    if (!dupVideo || duplicateIndexes.length === 0) return
+    enqueueDropFrames(dupVideo, duplicateIndexes)
+    setActionMessage(
+      `Cut ${duplicateIndexes.length} duplicate frame(s) job queued for ${dupVideo.name} — see Render Queue.`
+    )
+    setDupVideo(null)
+    setDupScan(null)
+  }
 
   const openGradePanel = (video: VideoFile) => {
     setGradeVideo(video)
@@ -147,6 +198,13 @@ export const Dashboard: FC = () => {
         title="Color Grade: auto brightness balance + LUT (default warm cinematic 70%)"
       >
         <Palette size={16} /> Color Grade
+      </button>
+      <button
+        onClick={() => openDupPanel(video)}
+        className="flex items-center gap-1 px-3 py-1.5 bg-gray-800 hover:bg-indigo-600 text-gray-200 text-sm rounded-lg transition-colors"
+        title="Scan for duplicate frames at clip joins and cut them"
+      >
+        <CopyCheck size={16} /> Duplicates
       </button>
       <button
         onClick={() => {
@@ -314,6 +372,69 @@ export const Dashboard: FC = () => {
               Close
             </button>
           </div>
+        </div>
+      )}
+
+      {dupVideo && (
+        <div className="bg-gray-800 rounded-lg p-6 border border-indigo-500">
+          <h2 className="text-xl font-bold text-white mb-1">
+            Duplicate Frames — {dupVideo.name}
+          </h2>
+          <p className="text-sm text-gray-400 mb-4">
+            Scans the joined video for duplicate frames at clip joins
+            (last frame of one clip repeated as the first frame of the
+            next). Cutting removes the extra copies and the matching
+            audio slices, saved next to the video as{' '}
+            <span className="text-gray-200">.dedup.mp4</span>. Longer
+            held frames are reported but never cut.
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => void handleScanDuplicates()}
+              disabled={dupScanning}
+              className="flex items-center gap-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm rounded-lg transition-colors disabled:opacity-50"
+            >
+              <CopyCheck size={16} /> {dupScanning ? 'Scanning…' : 'Scan Duplicates'}
+            </button>
+            {dupScan?.success && duplicateIndexes.length > 0 && (
+              <button
+                onClick={handleCutDuplicates}
+                className="flex items-center gap-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm rounded-lg transition-colors"
+              >
+                <Scissors size={16} /> Cut {duplicateIndexes.length} Frame(s)
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setDupVideo(null)
+                setDupScan(null)
+              }}
+              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded-lg transition-colors"
+            >
+              Close
+            </button>
+          </div>
+          {dupScan?.success && (
+            <div className="mt-4 text-sm text-gray-300 space-y-1">
+              {(dupScan.duplicates ?? []).length === 0 ? (
+                <p>No duplicate frames found — joins are clean.</p>
+              ) : (
+                (dupScan.duplicates ?? []).map((run) => (
+                  <p key={run.frameIndex}>
+                    Duplicate join at frame {run.frameIndex} (
+                    {run.startSeconds.toFixed(2)}s) — {run.frameCount}{' '}
+                    identical frames, cut {run.frameCount - 1}
+                  </p>
+                ))
+              )}
+              {(dupScan.holds ?? []).length > 0 && (
+                <p className="text-gray-400">
+                  {(dupScan.holds ?? []).length} longer hold(s) found —
+                  kept, not cut.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
