@@ -45,6 +45,46 @@ export interface MergeVideosRequest {
   outputPath: string
 }
 
+/** Duplicate-frame scan (v0.4.5): freezedetect over a joined
+ * video. Chained clips share one frame at each join (last
+ * frame of clip N = first frame of clip N+1); when a join
+ * kept both copies the joined video shows a 1-frame freeze. */
+export interface ScanDuplicatesRequest {
+  videoPath: string
+}
+
+/** One frozen run found by the scan. */
+export interface FrozenRun {
+  /** Time the frozen run starts, seconds. */
+  startSeconds: number
+  /** Length of the frozen run, seconds. */
+  durationSeconds: number
+  /** Frame index (0-based) of the first frame of the run. */
+  frameIndex: number
+  /** How many frames the run spans (1 extra copy = 2). */
+  frameCount: number
+}
+
+export interface ScanDuplicatesResult {
+  success: boolean
+  error?: string
+  fps?: number
+  /** Short frozen runs (<= 3 frames): duplicate-frame joins.
+   * Dropping frameIndex+1 .. frameIndex+frameCount-1 removes
+   * the extra copies. */
+  duplicates?: FrozenRun[]
+  /** Longer frozen runs: intentional holds, reported only. */
+  holds?: FrozenRun[]
+}
+
+export interface DropFramesRequest {
+  videoPath: string
+  outputPath: string
+  /** 0-based frame indexes to remove (video and the matching
+   * audio slice, so sync is kept). */
+  frameIndexes: number[]
+}
+
 export interface UpscaleRequest {
   videoPath: string
   outputPath: string

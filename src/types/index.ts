@@ -98,6 +98,7 @@ export type RenderJobKind =
   | 'transcript-cuts'
   | 'burn-subtitles'
   | 'color-grade'
+  | 'drop-frames'
 
 export interface RenderJobParams {
   /** Transcribe job snapshot (whisper settings at enqueue time). */
@@ -110,6 +111,9 @@ export interface RenderJobParams {
   originalVolume?: number
   /** All input paths for a merge job, in merge order. */
   inputPaths?: string[]
+  /** Drop-frames job snapshot (v0.4.5): 0-based frame
+   * indexes confirmed as duplicates by the scan. */
+  dropFrames?: { frameIndexes: number[] }
   /** Upscale job snapshot (settings are copied at enqueue time). */
   upscale?: {
     method: 'none' | 'lanczos' | 'realesrgan'

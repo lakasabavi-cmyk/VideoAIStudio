@@ -3,6 +3,9 @@ import type {
   AdjustVolumeRequest,
   GetLastFrameRequest,
   MergeVideosRequest,
+  ScanDuplicatesRequest,
+  ScanDuplicatesResult,
+  DropFramesRequest,
   UpscaleRequest,
   RenderProgressUpdate,
   SystemStats,
@@ -66,6 +69,11 @@ export interface ElectronAPI {
   adjustVolume: (request: AdjustVolumeRequest) => Promise<ProcessResult>
   getLastFrame: (request: GetLastFrameRequest) => Promise<ProcessResult>
   mergeVideos: (request: MergeVideosRequest) => Promise<ProcessResult>
+  /** Duplicate-frame scan (v0.4.5): freezedetect over the video. */
+  scanDuplicates: (
+    request: ScanDuplicatesRequest
+  ) => Promise<ScanDuplicatesResult>
+  dropFrames: (request: DropFramesRequest) => Promise<ProcessResult>
   upscaleVideo: (request: UpscaleRequest) => Promise<ProcessResult>
   trimVideo: (request: TrimRequest) => Promise<ProcessResult>
   splitVideo: (request: SplitRequest) => Promise<ProcessResult>

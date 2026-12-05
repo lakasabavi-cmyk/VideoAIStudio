@@ -7,7 +7,9 @@ import {
   enqueueSpeed,
   enqueueTransform,
   enqueueTimeline,
+  enqueueDropFrames,
 } from '@/lib/jobRunner'
+import type { ScanDuplicatesResult } from '@/types/ipc'
 import {
   Scissors,
   Crop,
@@ -17,6 +19,7 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   LayoutGrid,
+  CopyCheck,
 } from 'lucide-react'
 
 const num = (s: string, fallback: number): number => {
@@ -51,6 +54,42 @@ export const EditTools: FC<{
   const [splitValue, setSplitValue] = useState('8')
   const [crop, setCrop] = useState({ x: '0', y: '0', w: '', h: '' })
   const [speed, setSpeed] = useState(2)
+  const [scan, setScan] = useState<ScanDuplicatesResult | null>(null)
+  const [scanning, setScanning] = useState(false)
+
+  // Duplicate-frame scan (v0.4.5): freezedetect over the
+  // current video. Short frozen runs are duplicate joins;
+  // the cut drops every frame of a run after its first.
+  const handleScanDuplicates = async () => {
+    setScanning(true)
+    setScan(null)
+    try {
+      const result = await window.electronAPI.scanDuplicates({
+        videoPath: video.path,
+      })
+      setScan(result)
+      if (!result.success) {
+        onMessage(`Duplicate scan failed: ${result.error ?? 'unknown error'}`)
+      }
+    } catch (error) {
+      onMessage(
+        `Duplicate scan failed: ${error instanceof Error ? error.message : String(error)}`
+      )
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const duplicateIndexes = (scan?.duplicates ?? []).flatMap((run) =>
+    Array.from({ length: run.frameCount - 1 }, (_, i) => run.frameIndex + 1 + i)
+  )
+
+  const handleCutDuplicates = () => {
+    if (duplicateIndexes.length === 0) return
+    enqueueDropFrames(video, duplicateIndexes)
+    queued(`Cut ${duplicateIndexes.length} duplicate frame(s)`)
+    setScan(null)
+  }
 
   const queued = (what: string) =>
     onMessage(`${what} job queued for ${video.name} — see Render Queue.`)
@@ -301,6 +340,40 @@ export const EditTools: FC<{
         >
           <FlipVertical2 size={16} /> Flip V
         </button>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-sm text-gray-400 w-28">Duplicate Frames</span>
+        <button
+          className={btnCls}
+          onClick={handleScanDuplicates}
+          disabled={scanning}
+          title="Scan for duplicate frames at clip joins (freezedetect)"
+        >
+          <CopyCheck size={16} /> {scanning ? 'Scanning…' : 'Scan Duplicates'}
+        </button>
+        {scan?.success && (
+          <>
+            <span className="text-xs text-gray-400">
+              {(scan.duplicates ?? []).length === 0
+                ? 'No duplicate frames found.'
+                : `${(scan.duplicates ?? []).length} duplicate join(s): ` +
+                  (scan.duplicates ?? [])
+                    .map(
+                      (r) =>
+                        `frame ${r.frameIndex} @ ${r.startSeconds.toFixed(2)}s (${r.frameCount} frames)`
+                    )
+                    .join(', ')}
+              {(scan.holds ?? []).length > 0 &&
+                ` · ${(scan.holds ?? []).length} longer hold(s) kept`}
+            </span>
+            {duplicateIndexes.length > 0 && (
+              <button className={btnCls} onClick={handleCutDuplicates}>
+                <Scissors size={16} /> Cut {duplicateIndexes.length} Frame(s)
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">

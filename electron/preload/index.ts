@@ -4,6 +4,8 @@ import type {
   AdjustVolumeRequest,
   GetLastFrameRequest,
   MergeVideosRequest,
+  ScanDuplicatesRequest,
+  DropFramesRequest,
   UpscaleRequest,
   AddMusicRequest,
   ExportRequest,
@@ -50,6 +52,12 @@ export const preload = {
 
   mergeVideos: (request: MergeVideosRequest) =>
     ipcRenderer.invoke('ffmpeg:merge', request),
+
+  scanDuplicates: (request: ScanDuplicatesRequest) =>
+    ipcRenderer.invoke('ffmpeg:scanDuplicates', request),
+
+  dropFrames: (request: DropFramesRequest) =>
+    ipcRenderer.invoke('ffmpeg:dropFrames', request),
 
   upscaleVideo: (request: UpscaleRequest) =>
     ipcRenderer.invoke('ffmpeg:upscale', request),

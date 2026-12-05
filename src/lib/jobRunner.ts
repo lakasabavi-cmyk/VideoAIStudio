@@ -158,6 +158,16 @@ export function enqueueMerge(videos: VideoFile[]) {
   enqueue(job)
 }
 
+/**
+ * Cut the duplicate frames a scan confirmed (v0.4.5). The
+ * indexes are the extra copies only (every frame of a
+ * frozen run after its first), computed by the scan UI.
+ */
+export function enqueueDropFrames(video: VideoFile, frameIndexes: number[]) {
+  if (frameIndexes.length === 0) return
+  enqueue(baseJob('drop-frames', video, { dropFrames: { frameIndexes } }))
+}
+
 const LANCZOS_TARGETS = { '1080p': 1080, '2k': 1440, '4k': 2160, '8k': 4320 } as const
 const ESRGAN_MODELS = {
   2: 'realesr-animevideov3-x2',
@@ -516,6 +526,12 @@ async function execute(job: RenderJob): Promise<ProcessResult> {
       return api.mergeVideos({
         videoPaths: job.params?.inputPaths ?? [job.inputPath],
         outputPath: withSuffix(job.inputPath, '.merged'),
+      })
+    case 'drop-frames':
+      return api.dropFrames({
+        videoPath: job.inputPath,
+        outputPath: withSuffix(job.inputPath, '.dedup'),
+        frameIndexes: job.params?.dropFrames?.frameIndexes ?? [],
       })
     case 'upscale': {
       const upscale = job.params?.upscale

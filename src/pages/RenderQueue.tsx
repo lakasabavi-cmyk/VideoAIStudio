@@ -25,6 +25,7 @@ const KIND_LABELS: Record<RenderJobKind, string> = {
   compose: 'Build Movie',
   export: 'Export',
   'color-grade': 'Color Grade',
+  'drop-frames': 'Cut Duplicate Frames',
 }
 
 function formatClock(date?: Date): string {

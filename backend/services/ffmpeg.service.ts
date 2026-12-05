@@ -922,6 +922,226 @@ export class FFmpegService {
   }
 
   /**
+   * Duplicate-frame scan (v0.4.5): compare every frame with
+   * its predecessor via the ssim filter (the video against
+   * itself shifted by one frame). A frame pair with SSIM
+   * >= 0.98 is a duplicate: the second frame is a copy of
+   * the first. Chained clips share one frame at each join;
+   * a join that kept both copies produces exactly one such
+   * pair. Consecutive duplicate pairs form a run of
+   * identical frames — runs of up to 3 frames are reported
+   * as duplicates (dropping every frame after the first
+   * removes the extra copies); longer runs are intentional
+   * holds (a held final pose, a still intro), reported
+   * separately and never auto-cut.
+   *
+   * Why SSIM pairs and not freezedetect: freezedetect's
+   * mean-difference threshold flags gentle real motion
+   * (slow pans, mostly-static frames) as frozen, which
+   * drowns the one duplicate pair in false runs. A chained
+   * duplicate is the same source frame encoded twice, so
+   * its SSIM sits far above real motion pairs.
+   *
+   * Pairing note: both branches get setpts=N/(fps*TB) so
+   * framesync pairs frames by index. Container timestamp
+   * offsets (concat-demuxer joins, edit lists) otherwise
+   * shift the pairing by one frame and the duplicate pair
+   * is never compared.
+   */
+  static async scanDuplicateFrames(videoPath: string): Promise<{
+    fps: number
+    duplicates: {
+      startSeconds: number
+      durationSeconds: number
+      frameIndex: number
+      frameCount: number
+    }[]
+    holds: {
+      startSeconds: number
+      durationSeconds: number
+      frameIndex: number
+      frameCount: number
+    }[]
+  }> {
+    const meta = await FFmpegService.getVideoMetadata(videoPath)
+    const fps = meta.fps > 0 ? meta.fps : 24
+    const framePeriod = 1 / fps
+    const decoded = await new Promise<{
+      code: number | null
+      stderr: string
+      spawnError?: string
+    }>((resolve) => {
+      const child = spawn(resolveBinaryPath(ffmpegStatic), [
+        '-v', 'info',
+        '-i', videoPath,
+        '-an',
+        '-filter_complex',
+        `[0:v]split=2[a][b];[a]trim=start_frame=1,setpts=N/(${fps}*TB)[a1];[b]setpts=N/(${fps}*TB)[b1];[a1][b1]ssim=shortest=1,metadata=mode=print:key=lavfi.ssim.All`,
+        '-f', 'null', '-',
+      ], { windowsHide: true })
+      let stderr = ''
+      child.stderr.on('data', (c: Buffer) => {
+        stderr += c.toString()
+      })
+      child.on('error', (err) =>
+        resolve({ code: null, stderr, spawnError: err.message })
+      )
+      child.on('close', (code) => resolve({ code, stderr }))
+    })
+    if (decoded.code !== 0) {
+      throw new Error(
+        `Duplicate scan failed (ffmpeg exited with code ${decoded.code}). ` +
+          `${decoded.spawnError ?? decoded.stderr.trim().slice(-300)}`
+      )
+    }
+    // One metadata line per frame pair, in order: line i
+    // compares frame i+1 against frame i. SSIM >= 0.98
+    // marks frame i+1 as a duplicate of frame i (a chained
+    // duplicate re-encoded at merge quality measures
+    // 0.99+; real motion pairs stay well below).
+    const duplicatePairs: number[] = []
+    let pairIndex = 0
+    for (const line of decoded.stderr.split('\n')) {
+      const match = line.match(/lavfi\.ssim\.All=([\d.]+)/)
+      if (!match) continue
+      const all = parseFloat(match[1])
+      if (all >= 0.98) duplicatePairs.push(pairIndex)
+      pairIndex++
+    }
+    if (pairIndex === 0) {
+      throw new Error('Duplicate scan failed (no frame comparisons produced)')
+    }
+    // Group consecutive duplicate pairs into runs of
+    // identical frames: pairs i..j mean frames i..j+1 are
+    // all copies of frame i.
+    const runs: {
+      startSeconds: number
+      durationSeconds: number
+      frameIndex: number
+      frameCount: number
+    }[] = []
+    for (const pair of duplicatePairs) {
+      const prev = runs[runs.length - 1]
+      if (prev && pair === prev.frameIndex + prev.frameCount - 1) {
+        prev.frameCount++
+        prev.durationSeconds = (prev.frameCount - 1) * framePeriod
+      } else {
+        runs.push({
+          startSeconds: pair * framePeriod,
+          durationSeconds: framePeriod,
+          frameIndex: pair,
+          frameCount: 2,
+        })
+      }
+    }
+    return {
+      fps,
+      duplicates: runs.filter((r) => r.frameCount <= 3),
+      holds: runs.filter((r) => r.frameCount > 3),
+    }
+  }
+
+  /**
+   * Drop specific frames (0-based indexes) from a video,
+   * removing the matching audio slice for each dropped
+   * frame so A/V sync is preserved. Used to cut the
+   * duplicate frames found by scanDuplicateFrames: the
+   * video side is a frame-exact select; the audio side is
+   * rebuilt from the kept segments (same segment-lock
+   * approach as mergeVideos, so the concat cannot pad or
+   * shift frames at the cuts).
+   */
+  static async dropFrames(
+    videoPath: string,
+    outputPath: string,
+    frameIndexes: number[],
+    onProgress?: (progress: number) => void
+  ): Promise<void> {
+    const drops = [...new Set(frameIndexes)]
+      .filter((n) => Number.isInteger(n) && n >= 0)
+      .sort((a, b) => a - b)
+    if (drops.length === 0) {
+      throw new Error('No frames to drop')
+    }
+    const meta = await FFmpegService.getVideoMetadata(videoPath)
+    const fps = meta.fps > 0 ? meta.fps : 24
+    const totalDuration = meta.videoDuration ?? meta.duration
+    const dropExpr = drops.map((n) => `eq(n\\,${n})`).join('+')
+    const filters: string[] = [
+      // The trailing fps filter locks the frame grid: without
+      // it the muxer's CFR sync pads a duplicate frame at
+      // the tail to match the audio length (same lock the
+      // merge service applies after its concat).
+      `[0:v]select='not(${dropExpr})',setpts=N/(${fps}*TB),format=yuv420p,setsar=1,fps=${fps}[outv]`,
+    ]
+    // Kept audio segments: everything except [idx/fps, (idx+1)/fps)
+    // for each dropped frame, merged where drops are adjacent.
+    const kept: { start: number; end: number }[] = []
+    let cursor = 0
+    for (const idx of drops) {
+      const dropStart = idx / fps
+      const dropEnd = (idx + 1) / fps
+      if (dropStart > cursor) kept.push({ start: cursor, end: dropStart })
+      cursor = Math.max(cursor, dropEnd)
+    }
+    if (cursor < totalDuration) kept.push({ start: cursor, end: totalDuration })
+    const outputDuration = Math.max(
+      0.1,
+      totalDuration - drops.length / fps
+    )
+    if (meta.audioCodec) {
+      const segLabels: string[] = []
+      kept.forEach((seg, i) => {
+        filters.push(
+          `[0:a]atrim=start=${seg.start.toFixed(5)}:end=${seg.end.toFixed(5)},` +
+            `asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a${i}]`
+        )
+        segLabels.push(`[a${i}]`)
+      })
+      filters.push(
+        `${segLabels.join('')}concat=n=${segLabels.length}:v=0:a=1,` +
+          `apad,atrim=duration=${outputDuration.toFixed(3)}[outa]`
+      )
+    } else {
+      filters.push(
+        `anullsrc=channel_layout=stereo:sample_rate=48000,` +
+          `atrim=duration=${outputDuration.toFixed(3)}[outa]`
+      )
+    }
+    return new Promise((resolve, reject) => {
+      const command = FFmpegService.trackCommand(ffmpeg(videoPath))
+      command
+        .complexFilter(filters)
+        .map('[outv]')
+        .map('[outa]')
+        .outputOptions([
+          '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
+          '-c:a', 'aac', '-b:a', '192k',
+        ])
+        .output(outputPath)
+        .on('progress', (progress) => {
+          if (progress.timemark && outputDuration > 0) {
+            const parts = progress.timemark.split(':')
+            const seconds =
+              parseInt(parts[0], 10) * 3600 +
+              parseInt(parts[1], 10) * 60 +
+              parseFloat(parts[2])
+            const percent = Math.round((seconds / outputDuration) * 100)
+            if (Number.isFinite(percent)) {
+              onProgress?.(Math.min(100, percent))
+            }
+          }
+        })
+        .on('end', () => {
+          onProgress?.(100)
+          resolve()
+        })
+        .on('error', reject)
+        .run()
+    })
+  }
+
+  /**
    * Compose a timeline (v2): video clips sit at absolute offsets
    * on the track; gaps between them (left by non-ripple trims or
    * deletions) render as black + silence. A clip flagged

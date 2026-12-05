@@ -15,6 +15,9 @@ import type {
   AdjustVolumeRequest,
   GetLastFrameRequest,
   MergeVideosRequest,
+  ScanDuplicatesRequest,
+  ScanDuplicatesResult,
+  DropFramesRequest,
   UpscaleRequest,
   AddMusicRequest,
   ExportRequest,
@@ -178,6 +181,45 @@ export function setupFFmpegWorkers() {
         await FFmpegService.mergeVideos(
           request.videoPaths,
           request.outputPath,
+          progressFor(event)
+        )
+        return done(event, request.outputPath)
+      } catch (error) {
+        return fail(event, error)
+      }
+    }
+  )
+
+  // Duplicate-frame scan (freezedetect; interactive, no job)
+  ipcMain.handle(
+    'ffmpeg:scanDuplicates',
+    async (
+      _event,
+      request: ScanDuplicatesRequest
+    ): Promise<ScanDuplicatesResult> => {
+      try {
+        const result = await FFmpegService.scanDuplicateFrames(
+          request.videoPath
+        )
+        return { success: true, ...result }
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        }
+      }
+    }
+  )
+
+  // Drop specific frames (duplicate-frame cut)
+  ipcMain.handle(
+    'ffmpeg:dropFrames',
+    async (event, request: DropFramesRequest): Promise<ProcessResult> => {
+      try {
+        await FFmpegService.dropFrames(
+          request.videoPath,
+          request.outputPath,
+          request.frameIndexes,
           progressFor(event)
         )
         return done(event, request.outputPath)
