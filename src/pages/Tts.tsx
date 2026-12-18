@@ -63,6 +63,12 @@ export const Tts: FC = () => {
       return
     }
     const out = outputPath.trim() || defaultOutput()
+    if (out && !/^[A-Za-z]:\\/.test(out) && !out.startsWith('/')) {
+      setError(
+        'Đường dẫn file xuất ra chưa đủ. Nhập đường dẫn đầy đủ, ví dụ D:\\voice\\voice.wav'
+      )
+      return
+    }
     if (!out) {
       setError(
         'Chưa có video hiện hành để đặt file cạnh đó — nhập đường dẫn file WAV xuất ra.'

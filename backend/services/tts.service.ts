@@ -51,7 +51,12 @@ export class TtsService {
       `videoai-tts-${Date.now()}.txt`
     )
     await fs.promises.writeFile(textFile, text, 'utf8')
-    await fs.promises.mkdir(path.dirname(outputPath), { recursive: true })
+    const outDir = path.dirname(outputPath)
+    // mkdir on an existing root (C:\\) throws EPERM on Windows
+    // even with recursive:true, so only create what is missing.
+    if (!fs.existsSync(outDir)) {
+      await fs.promises.mkdir(outDir, { recursive: true })
+    }
     LogService.log(
       'tts',
       `start voice=${refAudioPath ? 'clone' : voice} chars=${text.length} -> ${outputPath}`
