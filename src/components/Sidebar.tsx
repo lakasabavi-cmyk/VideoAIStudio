@@ -1,5 +1,5 @@
 import { FC } from 'react'
-import { Home, FileVideo, Settings, BarChart3, Subtitles, Clapperboard } from 'lucide-react'
+import { Home, FileVideo, Settings, BarChart3, Subtitles, Clapperboard, AudioLines } from 'lucide-react'
 import { SystemMonitor } from './SystemMonitor'
 
 interface SidebarProps {
@@ -14,6 +14,7 @@ export const Sidebar: FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
     { id: 'import', label: 'Import', icon: FileVideo },
     { id: 'queue', label: 'Render Queue', icon: BarChart3 },
     { id: 'transcript', label: 'Transcript', icon: Subtitles },
+    { id: 'tts', label: 'Đọc (TTS)', icon: AudioLines },
     { id: 'settings', label: 'Settings', icon: Settings },
   ]
 

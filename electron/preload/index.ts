@@ -26,6 +26,7 @@ import type {
   TranscriptCutsRequest,
   BurnSubtitlesRequest,
   ColorGradeRequest,
+  TtsRequest,
 } from '@/types/ipc'
 
 export const preload = {
@@ -131,6 +132,9 @@ export const preload = {
     ipcRenderer.invoke('ffmpeg:colorGrade', request),
 
   selectLutFile: () => ipcRenderer.invoke('dialog:selectLut'),
+
+  ttsSpeak: (request: TtsRequest) =>
+    ipcRenderer.invoke('tts:speak', request),
 
   openLogFile: () => ipcRenderer.invoke('log:openFile'),
 

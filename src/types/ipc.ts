@@ -320,6 +320,18 @@ export interface TranscribeRequest {
   language: string
 }
 
+/** Read (TTS) job: VieNeu-TTS v3 Turbo sidecar (tools/tts_vieneu.py). */
+export interface TtsRequest {
+  text: string
+  /** Preset voice name, e.g. 'Minh Quân' (ignored when refAudioPath set). */
+  voice: string
+  /** 3-8s voice sample to clone; '' = use the preset voice. */
+  refAudioPath: string
+  outputPath: string
+  /** python.exe of the environment created by tools/setup-vieneu.bat. */
+  pythonPath: string
+}
+
 export interface TranscriptLoadResult {
   success: boolean
   data?: TranscriptData | null

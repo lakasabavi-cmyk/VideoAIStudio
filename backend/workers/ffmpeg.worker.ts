@@ -7,6 +7,7 @@ import {
   SystemService,
   LogService,
   TranscriptService,
+  TtsService,
   uniqueOutputPath,
 } from '../services'
 import type {
@@ -38,6 +39,7 @@ import type {
   FrameExtractRequest,
   FrameCompareRequest,
   ColorGradeRequest,
+  TtsRequest,
   ProcessResult,
 } from '@/types/ipc'
 
@@ -453,6 +455,7 @@ export function setupFFmpegWorkers() {
   // Cancel the currently running job's processes
   ipcMain.handle('ffmpeg:cancelActive', async () => {
     TranscriptService.cancelActive()
+    TtsService.cancelActive()
     return FFmpegService.cancelActive()
   })
 
@@ -557,6 +560,34 @@ export function setupFFmpegWorkers() {
           progressFor(event)
         )
         return done(event, request.outputPath)
+      } catch (error) {
+        return fail(event, error)
+      }
+    }
+  )
+
+  // ---- Read (TTS): VieNeu-TTS v3 Turbo sidecar ----
+  ipcMain.handle(
+    'tts:speak',
+    async (event, request: TtsRequest): Promise<ProcessResult> => {
+      try {
+        const scriptPath = path.join(
+          app.getAppPath(),
+          'tools',
+          'tts_vieneu.py'
+        )
+        // Never overwrite an earlier narration with the same name.
+        const outputPath = uniqueOutputPath(request.outputPath)
+        await TtsService.speak(
+          request.text,
+          request.voice,
+          request.refAudioPath,
+          outputPath,
+          request.pythonPath,
+          scriptPath,
+          progressFor(event)
+        )
+        return done(event, outputPath)
       } catch (error) {
         return fail(event, error)
       }

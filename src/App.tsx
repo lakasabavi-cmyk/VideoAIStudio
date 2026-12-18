@@ -5,6 +5,7 @@ import { Import } from './pages/Import'
 import { RenderQueue } from './pages/RenderQueue'
 import { Settings } from './pages/Settings'
 import { Transcript } from './pages/Transcript'
+import { Tts } from './pages/Tts'
 import { VideoEditor } from './pages/VideoEditor'
 
 export default function App() {
@@ -24,6 +25,8 @@ export default function App() {
         return <Settings />
       case 'transcript':
         return <Transcript />
+      case 'tts':
+        return <Tts />
       default:
         return <Dashboard />
     }

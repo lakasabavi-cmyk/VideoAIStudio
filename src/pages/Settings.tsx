@@ -32,6 +32,8 @@ export const Settings: FC = () => {
     whisperPythonPath: stored.whisperPythonPath ?? '',
     whisperModel: stored.whisperModel ?? 'medium',
     whisperLanguage: stored.whisperLanguage ?? 'vi',
+    vieneuPythonPath: stored.vieneuPythonPath ?? '',
+    ttsVoice: stored.ttsVoice ?? 'Minh Quân',
   })
   const [saved, setSaved] = useState(false)
 
@@ -603,6 +605,35 @@ export const Settings: FC = () => {
                 </select>
               </label>
             </div>
+          </div>
+        </div>
+
+        <div className="bg-gray-900 rounded-lg p-6 space-y-4">
+          <h2 className="text-xl font-bold text-white">
+            Đọc (TTS) — VieNeu-TTS v3 Turbo
+          </h2>
+          <p className="text-sm text-gray-400">
+            Vietnamese text-to-speech on CPU (ONNX, no PyTorch, no
+            CUDA) for the Đọc (TTS) tab. One-time setup: run{' '}
+            <code>tools\setup-vieneu.bat</code> from the app folder,
+            then paste the python.exe path it prints. The model
+            (about 600 MB) downloads on the first synthesis; after
+            that it runs offline. Generated audio may be used
+            commercially (Apache-2.0).
+          </p>
+          <div>
+            <label className="text-sm text-gray-300">
+              VieNeu python (python.exe)
+              <input
+                type="text"
+                value={draft.vieneuPythonPath}
+                onChange={(e) =>
+                  setDraft({ ...draft, vieneuPythonPath: e.target.value })
+                }
+                placeholder="C:\\...\\VideoAIStudio\\tools\\vieneu-env\\Scripts\\python.exe"
+                className="w-full mt-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-200 text-sm"
+              />
+            </label>
           </div>
         </div>
 

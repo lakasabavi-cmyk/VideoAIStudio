@@ -5,6 +5,25 @@ feature changes, update this file in the same commit — later work
 checks the mechanism against this list instead of rebuilding it
 from memory.
 
+## Đọc (TTS) — VieNeu-TTS v3 Turbo (added 2026-12-18, v0.5.0)
+
+- Sidebar tab "Đọc (TTS)": paste text, pick one of 23 preset
+  voices (3 regions, male/female) or clone a voice from a 3-8s
+  sample clip, export a 48 kHz WAV (default `voice.wav` next to
+  the current video; never overwrites, `_2` guard). Emotion cues
+  [cười] / [thở dài] work inline. Long text is read in sentence
+  chunks with per-chunk progress; result plays back in the tab.
+- Engine: sidecar `tools/tts_vieneu.py` in its own venv
+  (`tools/setup-vieneu.bat`), CPU ONNX, no PyTorch/CUDA. Python
+  path lives in Settings (vieneuPythonPath); chosen voice persists
+  (ttsVoice, default Minh Quân). Model (~600 MB) downloads on
+  first synthesis, then offline.
+- Versions pinned, verified 18/12/2026: vieneu==3.7.1,
+  tokenizers==0.22.2, huggingface_hub==0.36.0 — tokenizers 1.0.0
+  and huggingface_hub 2.8.0 break the SDK. License Apache-2.0,
+  generated audio usable commercially; never swap in the old
+  0.3B model (CC BY-NC).
+
 ## Import & preview
 
 - Import videos via file dialog or drag-and-drop; metadata

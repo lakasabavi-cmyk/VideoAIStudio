@@ -1,0 +1,27 @@
+/** VieNeu-TTS v3 Turbo preset voices (23, verified against the
+ * SDK list_preset_voices output on 18/12/2026). */
+export const TTS_VOICES: { name: string; label: string }[] = [
+  { name: 'Minh Quân', label: 'Minh Quân — Nam · Bắc · tự nhiên' },
+  { name: 'Minh Đức', label: 'Minh Đức — Nam · Bắc · tin tức' },
+  { name: 'Phạm Tuyên', label: 'Phạm Tuyên — Nam · Bắc · tự nhiên' },
+  { name: 'Xuân Vĩnh', label: 'Xuân Vĩnh — Nam · Bắc · tự nhiên' },
+  { name: 'Thanh Bình', label: 'Thanh Bình — Nam · Bắc · kể chuyện' },
+  { name: 'Mạnh Dũng', label: 'Mạnh Dũng — Nam · Bắc · tự nhiên' },
+  { name: 'Anh Khôi', label: 'Anh Khôi — Nam · Bắc · kể chuyện' },
+  { name: 'Trúc Ly', label: 'Trúc Ly — Nữ · Bắc · tự nhiên' },
+  { name: 'Ngọc Linh', label: 'Ngọc Linh — Nữ · Bắc · kể chuyện' },
+  { name: 'Đoan Trang', label: 'Đoan Trang — Nữ · Bắc · tự nhiên' },
+  { name: 'Mai Anh', label: 'Mai Anh — Nữ · Bắc · tin tức' },
+  { name: 'Quỳnh Anh', label: 'Quỳnh Anh — Nữ · Bắc · đọc truyện' },
+  { name: 'Ngọc Huyền', label: 'Ngọc Huyền — Nữ · Bắc · tự nhiên' },
+  { name: 'Quang Sơn', label: 'Quang Sơn — Nam · Trung · tự nhiên' },
+  { name: 'Ngọc Trân', label: 'Ngọc Trân — Nữ · Trung · tự nhiên' },
+  { name: 'Thái Sơn', label: 'Thái Sơn — Nam · Nam · kể chuyện' },
+  { name: 'Minh Triết', label: 'Minh Triết — Nam · Nam · tin tức' },
+  { name: 'Đức Trí', label: 'Đức Trí — Nam · Nam · đọc truyện' },
+  { name: 'Adam', label: 'Adam — Nam · Nam · tự nhiên' },
+  { name: 'Thục Đoan', label: 'Thục Đoan — Nữ · Nam · kể chuyện' },
+  { name: 'Thùy Dung', label: 'Thùy Dung — Nữ · Nam · tin tức' },
+  { name: 'Mỹ Duyên', label: 'Mỹ Duyên — Nữ · Nam · đọc truyện' },
+  { name: 'Kim Thanh', label: 'Kim Thanh — Nữ · Nam · đọc truyện' },
+]

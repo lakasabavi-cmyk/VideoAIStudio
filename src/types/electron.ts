@@ -31,6 +31,7 @@ import type {
   TranscriptCutsRequest,
   BurnSubtitlesRequest,
   ColorGradeRequest,
+  TtsRequest,
 } from './ipc'
 
 export interface ElectronAPI {
@@ -137,6 +138,7 @@ export interface ElectronAPI {
   ) => Promise<ProcessResult>
   burnSubtitles: (request: BurnSubtitlesRequest) => Promise<ProcessResult>
   colorGrade: (request: ColorGradeRequest) => Promise<ProcessResult>
+  ttsSpeak: (request: TtsRequest) => Promise<ProcessResult>
   /** Pick a .cube LUT file (custom LUT for Color Grade). */
   selectLutFile: () => Promise<{
     success: boolean

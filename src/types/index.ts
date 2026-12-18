@@ -30,6 +30,10 @@ export interface ProjectSettings {
   whisperModel: string
   /** Transcription language: 'vi', 'en', ... or 'auto'. */
   whisperLanguage: string
+  /** python.exe of the VieNeu-TTS environment (Settings). */
+  vieneuPythonPath: string
+  /** VieNeu preset voice for Read (TTS), e.g. 'Minh Quân'. */
+  ttsVoice: string
   silenceThreshold: number
   backgroundMusic?: string
   musicVolume: number
