@@ -34,6 +34,12 @@ export interface ProjectSettings {
   vieneuPythonPath: string
   /** VieNeu preset voice for Read (TTS), e.g. 'Minh Quân'. */
   ttsVoice: string
+  /** Read (TTS) speed percent, 70-130 (100 = natural). */
+  ttsSpeed: number
+  /** python.exe of the face-restore environment (Settings). */
+  facePythonPath: string
+  /** CodeFormer fidelity for the Phục hồi mặt tab, 0.5-0.95. */
+  faceFidelity: number
   silenceThreshold: number
   backgroundMusic?: string
   musicVolume: number

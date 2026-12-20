@@ -40,6 +40,7 @@ import type {
   FrameCompareRequest,
   ColorGradeRequest,
   TtsRequest,
+  FaceRestoreRequest,
   ProcessResult,
 } from '@/types/ipc'
 
@@ -584,10 +585,42 @@ export function setupFFmpegWorkers() {
           request.refAudioPath,
           outputPath,
           request.pythonPath,
+          request.speed ?? 1,
           scriptPath,
           progressFor(event)
         )
         return done(event, outputPath)
+      } catch (error) {
+        return fail(event, error)
+      }
+    }
+  )
+
+  // ---- Face restore: RIFE x2 + ESRGAN x4plus -s 2 + CodeFormer ----
+  ipcMain.handle(
+    'face:restore',
+    async (event, request: FaceRestoreRequest): Promise<ProcessResult> => {
+      try {
+        const scriptPath = path.join(
+          app.getAppPath(),
+          'tools',
+          'face_restore.py'
+        )
+        const modelsDir = path.join(app.getAppPath(), 'tools', 'models')
+        // Default output sits next to the source; never overwrite
+        // an earlier run with the same derived name.
+        const parsed = path.parse(request.videoPath)
+        const outputPath = uniqueOutputPath(
+          request.outputPath?.trim() ||
+            path.join(parsed.dir, `${parsed.name}_face48.mp4`)
+        )
+        const result = await FFmpegService.faceRestorePipeline(
+          { ...request, outputPath },
+          scriptPath,
+          modelsDir,
+          progressFor(event)
+        )
+        return done(event, result)
       } catch (error) {
         return fail(event, error)
       }

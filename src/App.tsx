@@ -6,6 +6,7 @@ import { RenderQueue } from './pages/RenderQueue'
 import { Settings } from './pages/Settings'
 import { Transcript } from './pages/Transcript'
 import { Tts } from './pages/Tts'
+import { FaceRestore } from './pages/FaceRestore'
 import { VideoEditor } from './pages/VideoEditor'
 
 export default function App() {
@@ -27,6 +28,8 @@ export default function App() {
         return <Transcript />
       case 'tts':
         return <Tts />
+      case 'face-restore':
+        return <FaceRestore />
       default:
         return <Dashboard />
     }

@@ -27,6 +27,7 @@ import type {
   BurnSubtitlesRequest,
   ColorGradeRequest,
   TtsRequest,
+  FaceRestoreRequest,
 } from '@/types/ipc'
 
 export const preload = {
@@ -135,6 +136,9 @@ export const preload = {
 
   ttsSpeak: (request: TtsRequest) =>
     ipcRenderer.invoke('tts:speak', request),
+
+  faceRestore: (request: FaceRestoreRequest) =>
+    ipcRenderer.invoke('face:restore', request),
 
   openLogFile: () => ipcRenderer.invoke('log:openFile'),
 

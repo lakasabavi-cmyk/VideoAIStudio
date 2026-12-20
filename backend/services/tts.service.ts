@@ -30,6 +30,7 @@ export class TtsService {
     refAudioPath: string,
     outputPath: string,
     pythonPath: string,
+    speed: number,
     scriptPath: string,
     onProgress?: (progress: number, stage?: string) => void
   ): Promise<string> {
@@ -68,6 +69,7 @@ export class TtsService {
           '--text-file', textFile,
           '--output', outputPath,
           '--voice', voice,
+          '--speed', String(speed),
         ]
         if (refAudioPath) args.push('--ref-audio', refAudioPath)
         const child = spawn(pythonPath, args)

@@ -34,6 +34,9 @@ export const Settings: FC = () => {
     whisperLanguage: stored.whisperLanguage ?? 'vi',
     vieneuPythonPath: stored.vieneuPythonPath ?? '',
     ttsVoice: stored.ttsVoice ?? 'Minh Quân',
+    ttsSpeed: stored.ttsSpeed ?? 100,
+    facePythonPath: stored.facePythonPath ?? '',
+    faceFidelity: stored.faceFidelity ?? 0.65,
   })
   const [saved, setSaved] = useState(false)
 
@@ -631,6 +634,36 @@ export const Settings: FC = () => {
                   setDraft({ ...draft, vieneuPythonPath: e.target.value })
                 }
                 placeholder="C:\\...\\VideoAIStudio\\tools\\vieneu-env\\Scripts\\python.exe"
+                className="w-full mt-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-200 text-sm"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="bg-gray-900 rounded-lg p-6 space-y-4">
+          <h2 className="text-xl font-bold text-white">
+            Phục hồi mặt — SCRFD + CodeFormer
+          </h2>
+          <p className="text-sm text-gray-400">
+            Face restore for the Phục hồi mặt tab: RIFE x2 fps,
+            Real-ESRGAN x4plus at scale 2, then CodeFormer ONNX
+            (CUDA first, CPU fallback). One-time setup: run{' '}
+            <code>tools\setup-face-restore.bat</code> from the app
+            folder — it creates the environment and downloads the
+            models (about 380 MB) — then paste the python.exe
+            path it prints. RIFE and Real-ESRGAN paths above are
+            reused by the tab.
+          </p>
+          <div>
+            <label className="text-sm text-gray-300">
+              Face restore python (python.exe)
+              <input
+                type="text"
+                value={draft.facePythonPath}
+                onChange={(e) =>
+                  setDraft({ ...draft, facePythonPath: e.target.value })
+                }
+                placeholder="C:\\...\\VideoAIStudio\\tools\\face-env\\Scripts\\python.exe"
                 className="w-full mt-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-200 text-sm"
               />
             </label>

@@ -7,7 +7,11 @@ import os from 'os'
 import path from 'path'
 import { spawn } from 'child_process'
 import { createHash } from 'crypto'
-import type { UpscaleRequest, FrameCompareResult } from '@/types/ipc'
+import type {
+  UpscaleRequest,
+  FrameCompareResult,
+  FaceRestoreRequest,
+} from '@/types/ipc'
 import { LogService } from './log.service'
 import { SystemService } from './system.service'
 import { verifyFrameDir, readPngDimensions } from './frameCheck'
@@ -2592,6 +2596,355 @@ export class FFmpegService {
       LogService.log('upscale', `done -> ${request.outputPath}`)
     } finally {
       clearInterval(statsSampler)
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
+  /**
+   * Face restore pipeline (Phục hồi mặt tab, v0.6.0), exactly as
+   * specified 21/12/2026:
+   *
+   *   Stage 1 "Extract Frames" — PNG sequence at native size.
+   *   Stage 2 "RIFE Interpolation" — rife-ncnn-vulkan x2 fps
+   *     (24 -> 48) at native resolution.
+   *   Stage 3 "Upscale" — realesrgan-ncnn-vulkan
+   *     -n realesrgan-x4plus -s 2 (480x864 -> 960x1728). The
+   *     ncnn binary runs the x4 model and downscales to the
+   *     requested 2x output; this deliberately bypasses the
+   *     model/scale guard in upscaleRealEsrgan, which protects
+   *     the production upscale path and stays untouched.
+   *   Stage 4 "Face Restore" — tools/face_restore.py sidecar:
+   *     SCRFD detection + CodeFormer ONNX restore on the
+   *     upscaled frames (CUDA first, CPU fallback).
+   *   Stage 5 "Rebuild Video" — ffmpeg at doubled fps, libx264,
+   *     yuv420p, BT.709 colour tags, original audio stream copy.
+   *
+   * Progress: extract 0-5%, RIFE 5-25%, upscale 25-55%, face
+   * restore 55-90%, rebuild 90-100%. Every path is validated up
+   * front so a missing exe/model fails in seconds, not after
+   * the extraction. Cancellation reuses the shared epoch +
+   * tracked-child mechanism (ffmpeg:cancelActive).
+   */
+  static async faceRestorePipeline(
+    request: FaceRestoreRequest,
+    scriptPath: string,
+    modelsDir: string,
+    onProgress?: (progress: number, stage?: string) => void
+  ): Promise<string> {
+    // ---- Validate everything up front ----
+    if (!request.videoPath || !fs.existsSync(request.videoPath)) {
+      throw new Error(`Video not found: ${request.videoPath}`)
+    }
+    const rifeExe = request.rifePath?.trim() ?? ''
+    if (!rifeExe || !fs.existsSync(rifeExe)) {
+      throw new Error(
+        'RIFE executable not found. Download rife-ncnn-vulkan ' +
+          '(Windows release), unzip it, and set its path in Settings.'
+      )
+    }
+    const rifeModel =
+      request.rifeModelPath?.trim() ||
+      path.join(path.dirname(rifeExe), 'rife-v4.6')
+    if (!fs.existsSync(rifeModel)) {
+      throw new Error(
+        `RIFE model folder not found: ${rifeModel}. ` +
+          'Check the RIFE model path in Settings.'
+      )
+    }
+    const esrganExe = request.esrganPath?.trim() ?? ''
+    if (!esrganExe || !fs.existsSync(esrganExe)) {
+      throw new Error(
+        'Real-ESRGAN executable not found. Download ' +
+          'realesrgan-ncnn-vulkan (Windows release), unzip it, ' +
+          'and set its path in Settings.'
+      )
+    }
+    const esrganModels =
+      request.esrganModelsPath?.trim() ||
+      path.join(path.dirname(esrganExe), 'models')
+    if (!fs.existsSync(path.join(esrganModels, 'realesrgan-x4plus.param'))) {
+      throw new Error(
+        `Real-ESRGAN model "realesrgan-x4plus" not found in ${esrganModels}. ` +
+          'Check the models folder in Settings.'
+      )
+    }
+    const pythonPath = request.facePythonPath?.trim() ?? ''
+    if (!pythonPath) {
+      throw new Error(
+        'Face restore python is not set. Run ' +
+          'tools/setup-face-restore.bat once, then set the ' +
+          'python path in Settings.'
+      )
+    }
+    if (!fs.existsSync(pythonPath)) {
+      throw new Error(
+        `Face restore python not found: ${pythonPath}. ` +
+          'Run tools/setup-face-restore.bat and check Settings.'
+      )
+    }
+    if (!fs.existsSync(scriptPath)) {
+      throw new Error(`Face restore script not found: ${scriptPath}`)
+    }
+    for (const model of ['codeformer.onnx', 'det_10g.onnx']) {
+      if (!fs.existsSync(path.join(modelsDir, model))) {
+        throw new Error(
+          `Face restore model not found: ${path.join(modelsDir, model)}. ` +
+            'Run tools/setup-face-restore.bat once to download it.'
+        )
+      }
+    }
+    const fidelity = Math.min(0.95, Math.max(0.5, request.fidelity ?? 0.65))
+    const parsed = path.parse(request.videoPath)
+    const outputPath =
+      request.outputPath?.trim() ||
+      path.join(parsed.dir, `${parsed.name}_face48.mp4`)
+    const outDir = path.dirname(outputPath)
+    // mkdir on an existing root (C:\) throws EPERM on Windows
+    // even with recursive:true, so only create what is missing.
+    if (!fs.existsSync(outDir)) {
+      await fs.promises.mkdir(outDir, { recursive: true })
+    }
+
+    const cancelEpoch = FFmpegService.cancelEpoch
+    const metadata = await FFmpegService.getVideoMetadata(request.videoPath)
+    const fps = metadata.fps > 0 ? metadata.fps : 24
+    const totalFrames = Math.max(1, Math.round(metadata.duration * fps))
+    LogService.log(
+      'face',
+      `start input=${path.basename(request.videoPath)} ` +
+        `${metadata.width}x${metadata.height} ${fps}fps ` +
+        `${metadata.duration.toFixed(1)}s fidelity=${fidelity} ` +
+        `-> ${outputPath}`
+    )
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'videoai-face-'))
+    const framesDir = path.join(tmpDir, 'frames')
+    const rifeDir = path.join(tmpDir, 'rife')
+    const upscaledDir = path.join(tmpDir, 'upscaled')
+    const restoredDir = path.join(tmpDir, 'restored')
+    for (const dir of [framesDir, rifeDir, upscaledDir, restoredDir]) {
+      fs.mkdirSync(dir)
+    }
+    try {
+      // Stage 1: extract frames as a PNG sequence.
+      onProgress?.(0, 'Extract Frames')
+      await new Promise<void>((resolve, reject) => {
+        FFmpegService.trackCommand(ffmpeg(request.videoPath))
+          .outputOptions(['-vsync', '0'])
+          .output(path.join(framesDir, 'frame_%06d.png'))
+          .on('progress', (progress) => {
+            if (progress.frames) {
+              const share =
+                Math.min(progress.frames, totalFrames) / totalFrames
+              onProgress?.(Math.round(share * 5), 'Extract Frames')
+            }
+          })
+          .on('end', () => resolve())
+          .on('error', reject)
+          .run()
+      })
+      const frameCount = fs
+        .readdirSync(framesDir)
+        .filter((f) => f.endsWith('.png')).length
+      if (frameCount === 0) {
+        throw new Error('Frame extraction produced no frames')
+      }
+      FFmpegService.throwIfCancelled(cancelEpoch)
+
+      // Stage 2: RIFE x2 fps at native resolution.
+      await FFmpegService.runFrameTool({
+        exePath: rifeExe,
+        args: [
+          '-i', framesDir,
+          '-o', rifeDir,
+          '-m', rifeModel,
+          '-n', String(frameCount * 2),
+          '-f', '%08d.png',
+        ],
+        outputDir: rifeDir,
+        expectedFrames: frameCount * 2,
+        rangeStart: 5,
+        rangeEnd: 25,
+        stage: 'RIFE Interpolation',
+        toolName: 'RIFE',
+        onProgress,
+      })
+      const finalFrameCount = fs
+        .readdirSync(rifeDir)
+        .filter((f) => f.endsWith('.png')).length
+      verifyFrameDir(rifeDir, {
+        expectedCount: frameCount * 2,
+        expectedWidth: metadata.width,
+        expectedHeight: metadata.height,
+        stage: 'RIFE',
+      })
+      FFmpegService.throwIfCancelled(cancelEpoch)
+
+      // Stage 3: Real-ESRGAN x4plus at scale 2.
+      await FFmpegService.runFrameTool({
+        exePath: esrganExe,
+        args: [
+          '-i', rifeDir,
+          '-o', upscaledDir,
+          '-n', 'realesrgan-x4plus',
+          '-s', '2',
+          '-m', esrganModels,
+          '-f', 'png',
+        ],
+        outputDir: upscaledDir,
+        expectedFrames: finalFrameCount,
+        rangeStart: 25,
+        rangeEnd: 55,
+        stage: 'Upscale',
+        toolName: 'Real-ESRGAN',
+        onProgress,
+      })
+      verifyFrameDir(upscaledDir, {
+        expectedCount: finalFrameCount,
+        expectedWidth: metadata.width * 2,
+        expectedHeight: metadata.height * 2,
+        stage: 'Real-ESRGAN',
+      })
+      FFmpegService.throwIfCancelled(cancelEpoch)
+
+      // Stage 4: SCRFD + CodeFormer sidecar on upscaled frames.
+      onProgress?.(55, 'Face Restore')
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(
+          pythonPath,
+          [
+            scriptPath,
+            '--input', upscaledDir,
+            '--output', restoredDir,
+            '--fidelity', String(fidelity),
+            '--models-dir', modelsDir,
+          ],
+          { windowsHide: true }
+        )
+        FFmpegService.trackChild(child)
+        let stderrTail = ''
+        let buffer = ''
+        child.stdout.on('data', (chunk: Buffer) => {
+          buffer += chunk.toString()
+          const lines = buffer.split('\n')
+          buffer = lines.pop() ?? ''
+          for (const line of lines) {
+            const trimmed = line.trim()
+            if (trimmed.startsWith('PROGRESS ')) {
+              const [done, total] = trimmed
+                .slice(9)
+                .split('/')
+                .map((n) => parseInt(n, 10))
+              if (total > 0) {
+                onProgress?.(
+                  55 + Math.round((done / total) * 35),
+                  'Face Restore'
+                )
+              }
+            } else if (
+              trimmed.startsWith('PROVIDER ') ||
+              trimmed.startsWith('WARNING ') ||
+              trimmed.startsWith('DONE ')
+            ) {
+              LogService.log('face', trimmed)
+            }
+          }
+        })
+        child.stderr.on('data', (chunk) => {
+          stderrTail = (stderrTail + String(chunk)).slice(-2000)
+        })
+        child.on('error', (err) =>
+          reject(
+            new Error(
+              `Could not start face restore python at "${pythonPath}": ` +
+                `${err.message}. Run tools/setup-face-restore.bat ` +
+                'and check the path in Settings.'
+            )
+          )
+        )
+        child.on('close', (code) => {
+          if (code === 0) {
+            resolve()
+          } else {
+            const tail = stderrTail.trim().split('\n').pop() ?? ''
+            reject(
+              new Error(
+                `Face restore failed (exit ${code}). ${tail}`.trim()
+              )
+            )
+          }
+        })
+      })
+      verifyFrameDir(restoredDir, {
+        expectedCount: finalFrameCount,
+        expectedWidth: metadata.width * 2,
+        expectedHeight: metadata.height * 2,
+        stage: 'Face Restore',
+      })
+      FFmpegService.throwIfCancelled(cancelEpoch)
+
+      // Stage 5: rebuild at doubled fps with BT.709 tags. The
+      // frame pattern is derived from the actual files (RIFE
+      // writes %08d names starting at 0).
+      onProgress?.(90, 'Rebuild Video')
+      const restoredFrames = fs
+        .readdirSync(restoredDir)
+        .filter((f) => f.endsWith('.png'))
+        .sort()
+      const firstFrame = restoredFrames[0]
+      const digitMatch = firstFrame.match(/(\d+)\.png$/)
+      const digitWidth = digitMatch ? digitMatch[1].length : 8
+      const startNumber = digitMatch ? parseInt(digitMatch[1], 10) : 0
+      const prefix = firstFrame.slice(
+        0,
+        firstFrame.length - digitWidth - '.png'.length
+      )
+      const pattern = path.join(
+        restoredDir,
+        `${prefix}%0${digitWidth}d.png`
+      )
+      const outputFps = fps * 2
+      await new Promise<void>((resolve, reject) => {
+        const command = FFmpegService.trackCommand(ffmpeg())
+          .input(pattern)
+          .inputOptions([
+            '-framerate', String(outputFps),
+            '-start_number', String(startNumber),
+          ])
+        if (metadata.audioCodec) {
+          command.input(request.videoPath)
+        }
+        command
+          .outputOptions([
+            '-map', '0:v',
+            ...(metadata.audioCodec
+              ? ['-map', '1:a', '-c:a', 'copy']
+              : []),
+            '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
+            '-pix_fmt', 'yuv420p',
+            '-color_primaries', 'bt709',
+            '-color_trc', 'bt709',
+            '-colorspace', 'bt709',
+            '-r', String(outputFps),
+            '-movflags', '+faststart',
+          ])
+          .output(outputPath)
+          .on('progress', (progress) => {
+            if (progress.frames) {
+              const share =
+                Math.min(progress.frames, finalFrameCount) /
+                finalFrameCount
+              onProgress?.(90 + Math.round(share * 10), 'Rebuild Video')
+            }
+          })
+          .on('end', () => resolve())
+          .on('error', reject)
+          .run()
+      })
+      onProgress?.(100, 'Rebuild Video')
+      LogService.log('face', `done -> ${outputPath}`)
+      return outputPath
+    } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
   }

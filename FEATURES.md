@@ -5,6 +5,43 @@ feature changes, update this file in the same commit — later work
 checks the mechanism against this list instead of rebuilding it
 from memory.
 
+## Phục hồi mặt — RIFE + ESRGAN + CodeFormer (added 2026-12-21, v0.6.0)
+
+- Sidebar tab "Phục hồi mặt": fixed pipeline for small, blurry
+  faces in low-resolution exports (e.g. 480x864, face ~57px).
+  Pick a video (or use the current one), fidelity slider
+  0.50-0.95 (faceFidelity, default 0.65), output defaults to
+  `<name>_face48.mp4` next to the source, never overwrites.
+- Stages: (1) rife-ncnn-vulkan x2 fps (24 -> 48) at native
+  size; (2) realesrgan-ncnn-vulkan `-n realesrgan-x4plus -s 2`
+  (480x864 -> 960x1728) — the ncnn binary downscales the x4
+  model output to 2x, deliberately bypassing the model/scale
+  guard that protects the production upscale path;
+  (3) sidecar `tools/face_restore.py`: SCRFD det_10g detection
+  with 5 landmarks, FFHQ-512 alignment, CodeFormer ONNX
+  restore, feathered paste-back, no-face frames copied
+  unchanged, NaN output keeps the original face;
+  (4) FFmpeg rebuild at doubled fps, libx264, yuv420p,
+  BT.709 colour tags, original audio stream copy.
+- Setup: `tools/setup-face-restore.bat` creates
+  `tools/face-env`, installs onnxruntime-gpu (CPU onnxruntime
+  fallback), opencv-python-headless, numpy, and downloads
+  `tools/models/codeformer.onnx` (~360 MB, FaceFusion assets)
+  + `det_10g.onnx` (~17 MB, InsightFace buffalo_l). Python
+  path lives in Settings (facePythonPath); RIFE/ESRGAN exe
+  paths are reused from Settings. CUDA is tried first and
+  the provider actually used is logged; CPU fallback takes
+  seconds per frame. All paths validated up front; cancel
+  via the shared cancelActive mechanism; progress stages
+  Extract/RIFE/Upscale/Face Restore/Rebuild.
+- Known limits: CodeFormer invents detail (eyeliner, lip
+  colour) on very small faces — fidelity 0.65 tested
+  21/12/2026, higher fidelity invents less. onnxruntime-gpu
+  wheel availability on Python 3.14 is unverified; the setup
+  script falls back to CPU if the GPU wheel is missing.
+  InsightFace pretrained models are non-commercial research
+  only — personal use, not for a sold build.
+
 ## Đọc (TTS) — VieNeu-TTS v3 Turbo (added 2026-12-18, v0.5.0)
 
 - Sidebar tab "Đọc (TTS)": paste text, pick one of 23 preset
@@ -16,7 +53,9 @@ from memory.
 - Engine: sidecar `tools/tts_vieneu.py` in its own venv
   (`tools/setup-vieneu.bat`), CPU ONNX, no PyTorch/CUDA. Python
   path lives in Settings (vieneuPythonPath); chosen voice persists
-  (ttsVoice, default Minh Quân). Model (~600 MB) downloads on
+  (ttsVoice, default Minh Quân). Reading speed slider 70-130%
+  (ttsSpeed, default 100) time-stretches the WAV in the sidecar
+  (WSOLA, pitch unchanged) because VieNeu has no speed parameter. Model (~600 MB) downloads on
   first synthesis, then offline.
 - Versions pinned, verified 18/12/2026: vieneu==3.7.1,
   tokenizers==0.22.2, huggingface_hub==0.36.0 — tokenizers 1.0.0

@@ -330,6 +330,31 @@ export interface TtsRequest {
   outputPath: string
   /** python.exe of the environment created by tools/setup-vieneu.bat. */
   pythonPath: string
+  /** Reading speed 0.7-1.3 (1 = natural); pitch unchanged. */
+  speed: number
+}
+
+/**
+ * Face restore job (Phục hồi mặt tab, v0.6.0): RIFE x2 fps ->
+ * Real-ESRGAN -n realesrgan-x4plus -s 2 -> SCRFD + CodeFormer
+ * ONNX face restore -> FFmpeg rebuild with BT.709 tags.
+ */
+export interface FaceRestoreRequest {
+  videoPath: string
+  /** '' = next to the source with the _face48.mp4 suffix. */
+  outputPath: string
+  /** rife-ncnn-vulkan executable (Settings). */
+  rifePath: string
+  /** RIFE model folder ('' = rife-v4.6 next to the executable). */
+  rifeModelPath: string
+  /** realesrgan-ncnn-vulkan executable (Settings). */
+  esrganPath: string
+  /** Real-ESRGAN models folder ('' = models next to the exe). */
+  esrganModelsPath: string
+  /** python.exe of the env created by tools/setup-face-restore.bat. */
+  facePythonPath: string
+  /** CodeFormer fidelity 0.5-0.95 (0.65 default). */
+  fidelity: number
 }
 
 export interface TranscriptLoadResult {

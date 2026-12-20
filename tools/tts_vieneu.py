@@ -49,12 +49,53 @@ def chunk_text(text: str):
     return chunks
 
 
+def time_stretch(audio, speed: float):
+    """WSOLA time-stretch: speed < 1 reads slower, pitch unchanged.
+    VieNeu has no speed parameter, so pace is adjusted here."""
+    if len(audio) == 0 or speed <= 0:
+        return audio
+    frame = 2048
+    synth_hop = 512
+    analysis_hop = synth_hop * speed
+    window = np.hanning(frame).astype(np.float32)
+    out_len = int(len(audio) / speed) + frame
+    out = np.zeros(out_len, dtype=np.float32)
+    norm = np.zeros(out_len, dtype=np.float32)
+    tolerance = 256
+    in_pos = 0.0
+    out_pos = 0
+    while out_pos + frame < out_len and int(in_pos) + frame < len(audio):
+        center = int(in_pos)
+        if out_pos > 0:
+            # Find the offset near center that best continues the
+            # already-synthesized overlap, to avoid echo/doubling.
+            overlap = frame - synth_hop
+            target = out[out_pos:out_pos + overlap]
+            lo = max(0, center - tolerance)
+            hi = min(len(audio) - frame, center + tolerance)
+            best, best_err = center, None
+            for cand in range(lo, hi + 1, 16):
+                err = float(np.mean((audio[cand:cand + overlap] - target) ** 2))
+                if best_err is None or err < best_err:
+                    best, best_err = cand, err
+            center = best
+        segment = audio[center:center + frame] * window
+        out[out_pos:out_pos + frame] += segment
+        norm[out_pos:out_pos + frame] += window
+        in_pos += analysis_hop
+        out_pos += synth_hop
+    valid = norm > 1e-3
+    out[valid] /= norm[valid]
+    return out[:int(len(audio) / speed)]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--text-file", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--voice", default="Minh Quân")
     parser.add_argument("--ref-audio", default="")
+    parser.add_argument("--speed", type=float, default=1.0)
     args = parser.parse_args()
 
     with open(args.text_file, encoding="utf-8") as fh:
@@ -81,7 +122,10 @@ def main() -> int:
             parts.append(silence)
         print(f"PROGRESS {(i + 1) * 100 / len(chunks):.1f}", flush=True)
 
-    sf.write(args.output, np.concatenate(parts), SAMPLE_RATE)
+    audio = np.concatenate(parts)
+    if abs(args.speed - 1.0) > 0.01:
+        audio = time_stretch(audio, args.speed)
+    sf.write(args.output, audio, SAMPLE_RATE)
     print("PROGRESS 100", flush=True)
     return 0
 

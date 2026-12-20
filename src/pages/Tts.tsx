@@ -13,7 +13,8 @@ import { toFileUrl } from '@/lib/files'
  * Timeline voice lane or Add Music like any other audio file.
  */
 export const Tts: FC = () => {
-  const { vieneuPythonPath, ttsVoice, updateSettings } = useSettingsStore()
+  const { vieneuPythonPath, ttsVoice, ttsSpeed, updateSettings } =
+    useSettingsStore()
   const currentVideo = useVideoStore((s) => s.currentVideo)
   const [text, setText] = useState('')
   const [clonePath, setClonePath] = useState('')
@@ -86,6 +87,7 @@ export const Tts: FC = () => {
         refAudioPath: clonePath,
         outputPath: out,
         pythonPath: vieneuPythonPath,
+        speed: (ttsSpeed ?? 100) / 100,
       })
       if (res.success && res.outputPath) {
         setResult(res.outputPath)
@@ -173,6 +175,27 @@ export const Tts: FC = () => {
             )}
           </div>
         </div>
+
+        <label className="block text-sm text-gray-300">
+          Tốc độ đọc: {ttsSpeed ?? 100}%
+          {ttsSpeed === 100 ? ' (tự nhiên)' : ttsSpeed < 100 ? ' (chậm hơn)' : ' (nhanh hơn)'}
+          <input
+            type="range"
+            min={70}
+            max={130}
+            step={5}
+            value={ttsSpeed ?? 100}
+            onChange={(e) =>
+              updateSettings({ ttsSpeed: Number(e.target.value) })
+            }
+            className="w-full mt-1 accent-indigo-500"
+          />
+          <span className="flex justify-between text-xs text-gray-500">
+            <span>70% chậm</span>
+            <span>100%</span>
+            <span>130% nhanh</span>
+          </span>
+        </label>
 
         <label className="block text-sm text-gray-300">
           File WAV xuất ra (để trống = voice.wav cạnh video hiện hành)

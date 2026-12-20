@@ -43,6 +43,9 @@ export const useSettingsStore = create<SettingsState>()(
       whisperLanguage: 'vi',
       vieneuPythonPath: '',
       ttsVoice: 'Minh Quân',
+      ttsSpeed: 100,
+      facePythonPath: '',
+      faceFidelity: 0.65,
       updateSettings: (partial) => set(partial),
     }),
     {
@@ -74,6 +77,9 @@ export const useSettingsStore = create<SettingsState>()(
         whisperLanguage,
         vieneuPythonPath,
         ttsVoice,
+        ttsSpeed,
+        facePythonPath,
+        faceFidelity,
       }) => ({
         removeSilence,
         silenceThreshold,
@@ -101,6 +107,9 @@ export const useSettingsStore = create<SettingsState>()(
         whisperLanguage,
         vieneuPythonPath,
         ttsVoice,
+        ttsSpeed,
+        facePythonPath,
+        faceFidelity,
       }),
     }
   )
