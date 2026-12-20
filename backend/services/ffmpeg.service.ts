@@ -2789,6 +2789,10 @@ export class FFmpegService {
           '-n', 'realesrgan-x4plus',
           '-s', '2',
           '-m', esrganModels,
+          // Fixed tile 256: auto tile wrote black frames on
+          // 480x864 x4plus scale 2 (Hung, 21/12/2026); tile
+          // 400 is also known black on his machine.
+          '-t', '256',
           '-f', 'png',
         ],
         outputDir: upscaledDir,
