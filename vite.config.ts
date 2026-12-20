@@ -25,7 +25,17 @@ export default defineConfig({
     emptyOutDir: true,
   },
   base: './',
+  // Python sidecar environments live under tools/ (vieneu-env,
+  // face-env). Vite must never scan them: gradio's bundled JS
+  // inside vieneu-env imports virtual modules Vite cannot
+  // resolve, which killed the dev server (21/12/2026).
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   server: {
     port: 5173,
+    watch: {
+      ignored: ['**/tools/**'],
+    },
   },
 })
