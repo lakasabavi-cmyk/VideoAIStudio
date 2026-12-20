@@ -2263,6 +2263,12 @@ export class FFmpegService {
       child.on('close', (code) => {
         clearInterval(poll)
         if (code === 0) {
+          // Always keep the tool's own words: ncnn tools can
+          // exit 0 while writing black frames, and their
+          // stderr is the only clue (21/12/2026).
+          if (stderrTail.trim()) {
+            LogService.log('tool', `${toolName}: ${stderrTail.trim()}`)
+          }
           resolve()
         } else {
           LogService.log(
@@ -2793,6 +2799,7 @@ export class FFmpegService {
           // 480x864 x4plus scale 2 (Hung, 21/12/2026); tile
           // 400 is also known black on his machine.
           '-t', '256',
+          '-v',
           '-f', 'png',
         ],
         outputDir: upscaledDir,
