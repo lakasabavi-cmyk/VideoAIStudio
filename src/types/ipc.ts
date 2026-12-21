@@ -355,6 +355,10 @@ export interface FaceRestoreRequest {
   facePythonPath: string
   /** CodeFormer fidelity 0.5-0.95 (0.65 default). */
   fidelity: number
+  /** ESRGAN model (v0.6.5): 'realesr-animevideov3' runs its
+      native x2 weights at -s 2; 'realesrnet-x4plus' (no GAN
+      step) runs -s 4 then Lanczos-halves to 2x. */
+  upscaleModel: 'realesr-animevideov3' | 'realesrnet-x4plus'
 }
 
 export interface TranscriptLoadResult {

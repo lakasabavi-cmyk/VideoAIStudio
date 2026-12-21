@@ -7,9 +7,11 @@ import { useVideoStore } from '@/stores/videoStore'
  * Phục hồi mặt (v0.6.0): fixed four-stage pipeline for small,
  * blurry faces in low-resolution exports.
  *   1. RIFE ncnn-vulkan x2 fps (24 -> 48) at native size
- *   2. Real-ESRGAN ncnn-vulkan -n realesrgan-x4plus -s 4,
- *      then Lanczos-halved to 2x (480x864 -> 960x1728);
- *      -s 2 on the x4 model writes black frames
+ *   2. Real-ESRGAN ncnn-vulkan to 2x (480x864 -> 960x1728),
+ *      model chosen in the tab (v0.6.5): animevideov3 at its
+ *      native -s 2, or realesrnet-x4plus (no GAN texture) at
+ *      -s 4 Lanczos-halved. Criterion: as little invented
+ *      detail as possible before CodeFormer.
  *   3. SCRFD + CodeFormer ONNX face restore on upscaled frames
  *      (tools/face_restore.py sidecar, CUDA first, CPU fallback)
  *   4. FFmpeg rebuild MP4, libx264, yuv420p, BT.709 tags,
@@ -25,6 +27,7 @@ export const FaceRestore: FC = () => {
     esrganModelsPath,
     facePythonPath,
     faceFidelity,
+    faceUpscaleModel,
     updateSettings,
   } = useSettingsStore()
   const currentVideo = useVideoStore((s) => s.currentVideo)
@@ -38,6 +41,7 @@ export const FaceRestore: FC = () => {
   const busyRef = useRef(false)
 
   const fidelity = faceFidelity ?? 0.65
+  const upscaleModel = faceUpscaleModel ?? 'realesr-animevideov3'
   const sourcePath = videoPath || currentVideo?.path || ''
 
   useEffect(() => {
@@ -106,6 +110,7 @@ export const FaceRestore: FC = () => {
         esrganModelsPath: esrganModelsPath ?? '',
         facePythonPath,
         fidelity,
+        upscaleModel,
       })
       if (res.success && res.outputPath) {
         setResult(res.outputPath)
@@ -134,9 +139,9 @@ export const FaceRestore: FC = () => {
           Phục hồi mặt
         </h1>
         <p className="text-gray-400">
-          Chuỗi cố định cho video mặt nhỏ, mờ: RIFE nhân đôi fps
-          (24 → 48), Real-ESRGAN x4plus phóng x4 rồi hạ về x2 (480×864 →
-          960×1728), CodeFormer khôi phục mặt trên frame đã phóng,
+          Chuỗi cho video mặt nhỏ, mờ: RIFE nhân đôi fps
+          (24 → 48), Real-ESRGAN phóng x2 (480×864 → 960×1728),
+          CodeFormer khôi phục mặt trên frame đã phóng,
           rồi ghép MP4 chuẩn màu BT.709, giữ nguyên tiếng gốc.
         </p>
       </div>
@@ -167,6 +172,31 @@ export const FaceRestore: FC = () => {
               : 'Chưa có video — chọn file hoặc import ở tab Import.'}
           </p>
         </div>
+
+        <label className="block text-sm text-gray-300">
+          Model phóng x2 (ít bịa chi tiết nhất có thể)
+          <select
+            value={upscaleModel}
+            disabled={busy}
+            onChange={(e) =>
+              updateSettings({
+                faceUpscaleModel: e.target.value as
+                  | 'realesr-animevideov3'
+                  | 'realesrnet-x4plus',
+              })
+            }
+            className="w-full mt-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-200 text-sm disabled:opacity-50"
+          >
+            <option value="realesr-animevideov3">
+              realesr-animevideov3 · x2 gốc (-s 2) · nhanh, ít bịa,
+              da có thể mịn quá
+            </option>
+            <option value="realesrnet-x4plus">
+              realesrnet-x4plus · x4 rồi hạ về x2 · không GAN,
+              trung thực, chậm hơn
+            </option>
+          </select>
+        </label>
 
         <label className="block text-sm text-gray-300">
           Độ giữ mặt gốc (fidelity): {fidelity.toFixed(2)}

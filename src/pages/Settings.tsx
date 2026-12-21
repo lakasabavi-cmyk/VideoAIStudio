@@ -37,6 +37,7 @@ export const Settings: FC = () => {
     ttsSpeed: stored.ttsSpeed ?? 100,
     facePythonPath: stored.facePythonPath ?? '',
     faceFidelity: stored.faceFidelity ?? 0.65,
+    faceUpscaleModel: stored.faceUpscaleModel ?? 'realesr-animevideov3',
   })
   const [saved, setSaved] = useState(false)
 
@@ -646,7 +647,7 @@ export const Settings: FC = () => {
           </h2>
           <p className="text-sm text-gray-400">
             Face restore for the Phục hồi mặt tab: RIFE x2 fps,
-            Real-ESRGAN x4plus at scale 4 halved to 2x, then CodeFormer ONNX
+            Real-ESRGAN to 2x (model chosen in the tab), then CodeFormer ONNX
             (CUDA first, CPU fallback). One-time setup: run{' '}
             <code>tools\setup-face-restore.bat</code> from the app
             folder — it creates the environment and downloads the

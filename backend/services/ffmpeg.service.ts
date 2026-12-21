@@ -2613,15 +2613,18 @@ export class FFmpegService {
    *   Stage 1 "Extract Frames" — PNG sequence at native size.
    *   Stage 2 "RIFE Interpolation" — rife-ncnn-vulkan x2 fps
    *     (24 -> 48) at native resolution.
-   *   Stage 3 "Upscale" — realesrgan-ncnn-vulkan
-   *     -n realesrgan-x4plus -s 4, then FFmpeg Lanczos-halves
-   *     the frames to 2x (480x864 -> 1920x3456 -> 960x1728).
-   *     The ncnn binary cannot run the x4-native model at
-   *     -s 2: it exits 0 and writes black frames (measured on
-   *     Hung's machine 21/12/2026, both auto tile and tile
-   *     256), so the model always runs at its native scale
-   *     and the 2x size is reached by downscaling, the same
-   *     rule the production upscale guard enforces.
+   *   Stage 3 "Upscale" — realesrgan-ncnn-vulkan, model chosen
+   *     in the tab (v0.6.5). Hung's criterion: x2 is wanted to
+   *     add as little invented detail as possible before
+   *     CodeFormer; x4-then-halve with the GAN model raises
+   *     that error. ncnn ships no x2plus, so the two honest
+   *     routes are: 'realesr-animevideov3' (default), the only
+   *     bundled model with native x2 weights, run at -s 2
+   *     straight to 2x; or 'realesrnet-x4plus', trained
+   *     without the GAN step so it invents no texture, run at
+   *     -s 4 then Lanczos-halved to 2x. The x4-native models
+   *     cannot run at -s 2 in ncnn: exit 0 with black frames
+   *     (measured on Hung's machine 21/12/2026).
    *   Stage 4 "Face Restore" — tools/face_restore.py sidecar:
    *     SCRFD detection + CodeFormer ONNX restore on the
    *     upscaled frames (CUDA first, CPU fallback).
@@ -2671,9 +2674,20 @@ export class FFmpegService {
     const esrganModels =
       request.esrganModelsPath?.trim() ||
       path.join(path.dirname(esrganExe), 'models')
-    if (!fs.existsSync(path.join(esrganModels, 'realesrgan-x4plus.param'))) {
+    const upscaleModel =
+      request.upscaleModel === 'realesrnet-x4plus'
+        ? 'realesrnet-x4plus'
+        : 'realesr-animevideov3'
+    // animevideov3 keeps one weights file per scale; the x4
+    // photo model is a single pair.
+    const modelParam =
+      upscaleModel === 'realesr-animevideov3'
+        ? 'realesr-animevideov3-x2.param'
+        : 'realesrnet-x4plus.param'
+    if (!fs.existsSync(path.join(esrganModels, modelParam))) {
       throw new Error(
-        `Real-ESRGAN model "realesrgan-x4plus" not found in ${esrganModels}. ` +
+        `Real-ESRGAN model "${upscaleModel}" (${modelParam}) ` +
+          `not found in ${esrganModels}. ` +
           'Check the models folder in Settings.'
       )
     }
@@ -2723,7 +2737,7 @@ export class FFmpegService {
       `start input=${path.basename(request.videoPath)} ` +
         `${metadata.width}x${metadata.height} ${fps}fps ` +
         `${metadata.duration.toFixed(1)}s fidelity=${fidelity} ` +
-        `-> ${outputPath}`
+        `model=${upscaleModel} -> ${outputPath}`
     )
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'videoai-face-'))
@@ -2792,24 +2806,30 @@ export class FFmpegService {
       })
       FFmpegService.throwIfCancelled(cancelEpoch)
 
-      // Stage 3: Real-ESRGAN x4plus at its native scale 4,
-      // then Lanczos-halve to the 2x size CodeFormer works on.
-      // -s 2 with this model wrote black frames on Hung's
-      // machine (21/12/2026) at both auto tile and tile 256;
-      // tile 400 is also known black there, so tile stays 256.
+      // Stage 3: Real-ESRGAN to the 2x size CodeFormer works
+      // on, by the route the chosen model allows (v0.6.5).
+      // animevideov3: native x2 weights at -s 2, straight to
+      // 2x. realesrnet-x4plus: -s 4 then Lanczos-halve (the
+      // x4 model at -s 2 wrote black frames on Hung's machine
+      // 21/12/2026; tile 400 is also known black there, so
+      // tile stays 256).
+      const nativeScale =
+        upscaleModel === 'realesr-animevideov3' ? 2 : 4
+      const esrganOutDir =
+        nativeScale === 2 ? upscaledDir : upscaled4Dir
       await FFmpegService.runFrameTool({
         exePath: esrganExe,
         args: [
           '-i', rifeDir,
-          '-o', upscaled4Dir,
-          '-n', 'realesrgan-x4plus',
-          '-s', '4',
+          '-o', esrganOutDir,
+          '-n', upscaleModel,
+          '-s', String(nativeScale),
           '-m', esrganModels,
           '-t', '256',
           '-v',
           '-f', 'png',
         ],
-        outputDir: upscaled4Dir,
+        outputDir: esrganOutDir,
         expectedFrames: finalFrameCount,
         rangeStart: 25,
         rangeEnd: 50,
@@ -2817,63 +2837,65 @@ export class FFmpegService {
         toolName: 'Real-ESRGAN',
         onProgress,
       })
-      verifyFrameDir(upscaled4Dir, {
+      verifyFrameDir(esrganOutDir, {
         expectedCount: finalFrameCount,
-        expectedWidth: metadata.width * 4,
-        expectedHeight: metadata.height * 4,
+        expectedWidth: metadata.width * nativeScale,
+        expectedHeight: metadata.height * nativeScale,
         stage: 'Real-ESRGAN',
       })
       FFmpegService.throwIfCancelled(cancelEpoch)
 
-      // Halve the 4x frames to 2x. The pattern is derived
-      // from the actual files so names and numbering carry
-      // through unchanged.
-      onProgress?.(50, 'Upscale')
-      const upscaled4Frames = fs
-        .readdirSync(upscaled4Dir)
-        .filter((name) => name.endsWith('.png'))
-        .sort()
-      const first4 = upscaled4Frames[0]
-      const digitMatch4 = first4.match(/(\d+)\.png$/)
-      const digitWidth4 = digitMatch4 ? digitMatch4[1].length : 8
-      const startNumber4 = digitMatch4
-        ? parseInt(digitMatch4[1], 10)
-        : 0
-      const prefix4 = first4.slice(
-        0,
-        first4.length - digitWidth4 - '.png'.length
-      )
-      await new Promise<void>((resolve, reject) => {
-        FFmpegService.trackCommand(ffmpeg())
-          .input(
-            path.join(
-              upscaled4Dir,
-              `${prefix4}%0${digitWidth4}d.png`
+      if (nativeScale === 4) {
+        // Halve the 4x frames to 2x. The pattern is derived
+        // from the actual files so names and numbering carry
+        // through unchanged.
+        onProgress?.(50, 'Upscale')
+        const upscaled4Frames = fs
+          .readdirSync(upscaled4Dir)
+          .filter((name) => name.endsWith('.png'))
+          .sort()
+        const first4 = upscaled4Frames[0]
+        const digitMatch4 = first4.match(/(\d+)\.png$/)
+        const digitWidth4 = digitMatch4 ? digitMatch4[1].length : 8
+        const startNumber4 = digitMatch4
+          ? parseInt(digitMatch4[1], 10)
+          : 0
+        const prefix4 = first4.slice(
+          0,
+          first4.length - digitWidth4 - '.png'.length
+        )
+        await new Promise<void>((resolve, reject) => {
+          FFmpegService.trackCommand(ffmpeg())
+            .input(
+              path.join(
+                upscaled4Dir,
+                `${prefix4}%0${digitWidth4}d.png`
+              )
             )
-          )
-          .inputOptions(['-start_number', String(startNumber4)])
-          .outputOptions([
-            '-vf',
-            `scale=${metadata.width * 2}:` +
-              `${metadata.height * 2}:flags=lanczos`,
-            '-start_number', String(startNumber4),
-          ])
-          .output(
-            path.join(
-              upscaledDir,
-              `${prefix4}%0${digitWidth4}d.png`
+            .inputOptions(['-start_number', String(startNumber4)])
+            .outputOptions([
+              '-vf',
+              `scale=${metadata.width * 2}:` +
+                `${metadata.height * 2}:flags=lanczos`,
+              '-start_number', String(startNumber4),
+            ])
+            .output(
+              path.join(
+                upscaledDir,
+                `${prefix4}%0${digitWidth4}d.png`
+              )
             )
-          )
-          .on('end', () => resolve())
-          .on('error', reject)
-          .run()
-      })
-      verifyFrameDir(upscaledDir, {
-        expectedCount: finalFrameCount,
-        expectedWidth: metadata.width * 2,
-        expectedHeight: metadata.height * 2,
-        stage: 'Real-ESRGAN downscale',
-      })
+            .on('end', () => resolve())
+            .on('error', reject)
+            .run()
+        })
+        verifyFrameDir(upscaledDir, {
+          expectedCount: finalFrameCount,
+          expectedWidth: metadata.width * 2,
+          expectedHeight: metadata.height * 2,
+          stage: 'Real-ESRGAN downscale',
+        })
+      }
       onProgress?.(55, 'Upscale')
       FFmpegService.throwIfCancelled(cancelEpoch)
 

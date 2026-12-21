@@ -46,6 +46,7 @@ export const useSettingsStore = create<SettingsState>()(
       ttsSpeed: 100,
       facePythonPath: '',
       faceFidelity: 0.65,
+      faceUpscaleModel: 'realesr-animevideov3',
       updateSettings: (partial) => set(partial),
     }),
     {
@@ -80,6 +81,7 @@ export const useSettingsStore = create<SettingsState>()(
         ttsSpeed,
         facePythonPath,
         faceFidelity,
+        faceUpscaleModel,
       }) => ({
         removeSilence,
         silenceThreshold,
@@ -110,6 +112,7 @@ export const useSettingsStore = create<SettingsState>()(
         ttsSpeed,
         facePythonPath,
         faceFidelity,
+        faceUpscaleModel,
       }),
     }
   )

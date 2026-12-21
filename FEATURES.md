@@ -10,17 +10,27 @@ from memory.
 - Sidebar tab "Phục hồi mặt": fixed pipeline for small, blurry
   faces in low-resolution exports (e.g. 480x864, face ~57px).
   Pick a video (or use the current one), fidelity slider
-  0.50-0.95 (faceFidelity, default 0.65), output defaults to
+  0.50-0.95 (faceFidelity, default 0.65), ESRGAN model
+  selector (faceUpscaleModel, v0.6.5, see stage 2), output
+  defaults to
   `<name>_face48.mp4` next to the source, never overwrites.
 - Stages: (1) rife-ncnn-vulkan x2 fps (24 -> 48) at native
-  size; (2) realesrgan-ncnn-vulkan `-n realesrgan-x4plus -s 4`
-  then FFmpeg Lanczos-halves the frames to 2x
-  (480x864 -> 1920x3456 -> 960x1728). Running the x4-native
-  model at `-s 2` wrote black frames on Hung's machine
-  21/12/2026 (auto tile and tile 256 alike; the whole
-  RIFE+ESRGAN pass took 27s for 144 frames), so the model
-  always runs at native scale, tile 256, and 2x is reached
-  by downscaling (v0.6.4);
+  size; (2) realesrgan-ncnn-vulkan to 2x (480x864 ->
+  960x1728), model chosen in the tab (v0.6.5). Hung's
+  criterion 21/12/2026: x2 is wanted to add as little
+  invented detail as possible before CodeFormer, and
+  x4-then-halve with the GAN model raises that error; ncnn
+  ships no x2plus. Options: `realesr-animevideov3`
+  (default), the only bundled model with native x2 weights,
+  run `-s 2` straight to 2x — fast, little invention, skin
+  may over-smooth; or `realesrnet-x4plus`, trained without
+  the GAN step so it invents no texture, run `-s 4` then
+  FFmpeg Lanczos-halves to 2x — faithful, slower. Running
+  an x4-native model at `-s 2` wrote black frames on Hung's
+  machine 21/12/2026 (auto tile and tile 256 alike), so x4
+  models always run at native scale, tile 256. The chosen
+  model's param file is validated up front; the model is
+  logged on every run for A/B comparison;
   (3) sidecar `tools/face_restore.py`: SCRFD det_10g detection
   with 5 landmarks, FFHQ-512 alignment, CodeFormer ONNX
   restore, feathered paste-back, no-face frames copied

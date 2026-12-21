@@ -40,6 +40,11 @@ export interface ProjectSettings {
   facePythonPath: string
   /** CodeFormer fidelity for the Phục hồi mặt tab, 0.5-0.95. */
   faceFidelity: number
+  /** ESRGAN model for the Phục hồi mặt tab (v0.6.5): the light
+      video model at native -s 2, or the no-GAN photo model at
+      -s 4 halved to 2x. Hung's criterion: add as little
+      invented detail as possible before CodeFormer. */
+  faceUpscaleModel: 'realesr-animevideov3' | 'realesrnet-x4plus'
   silenceThreshold: number
   backgroundMusic?: string
   musicVolume: number
