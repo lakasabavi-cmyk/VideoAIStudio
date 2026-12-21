@@ -596,7 +596,7 @@ export function setupFFmpegWorkers() {
     }
   )
 
-  // ---- Face restore: RIFE x2 + ESRGAN x4plus -s 2 + CodeFormer ----
+  // ---- Face restore: RIFE x2 + ESRGAN x4plus -s 4 halved to 2x + CodeFormer ----
   ipcMain.handle(
     'face:restore',
     async (event, request: FaceRestoreRequest): Promise<ProcessResult> => {

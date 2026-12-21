@@ -7,8 +7,9 @@ import { useVideoStore } from '@/stores/videoStore'
  * Phục hồi mặt (v0.6.0): fixed four-stage pipeline for small,
  * blurry faces in low-resolution exports.
  *   1. RIFE ncnn-vulkan x2 fps (24 -> 48) at native size
- *   2. Real-ESRGAN ncnn-vulkan -n realesrgan-x4plus -s 2
- *      (480x864 -> 960x1728)
+ *   2. Real-ESRGAN ncnn-vulkan -n realesrgan-x4plus -s 4,
+ *      then Lanczos-halved to 2x (480x864 -> 960x1728);
+ *      -s 2 on the x4 model writes black frames
  *   3. SCRFD + CodeFormer ONNX face restore on upscaled frames
  *      (tools/face_restore.py sidecar, CUDA first, CPU fallback)
  *   4. FFmpeg rebuild MP4, libx264, yuv420p, BT.709 tags,
@@ -134,7 +135,7 @@ export const FaceRestore: FC = () => {
         </h1>
         <p className="text-gray-400">
           Chuỗi cố định cho video mặt nhỏ, mờ: RIFE nhân đôi fps
-          (24 → 48), Real-ESRGAN x4plus phóng x2 (480×864 →
+          (24 → 48), Real-ESRGAN x4plus phóng x4 rồi hạ về x2 (480×864 →
           960×1728), CodeFormer khôi phục mặt trên frame đã phóng,
           rồi ghép MP4 chuẩn màu BT.709, giữ nguyên tiếng gốc.
         </p>

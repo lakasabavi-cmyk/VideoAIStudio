@@ -12,7 +12,11 @@ REM a parenthesized if-block - cmd.exe reads the closing paren
 REM as the end of the block. Same trap as setup-vieneu.bat.
 if not defined FACE_SETUP_LOGGED (
   set FACE_SETUP_LOGGED=1
-  call "%~f0" %* > "%~dp0setup-face-restore-log.txt" 2>&1
+  echo Setting up Face Restore - progress shows below and is
+  echo also saved to setup-face-restore-log.txt next to this file.
+  echo Downloads are large; on a slow network this takes a while.
+  echo.
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "& '%~f0' 2>&1 | Tee-Object -FilePath '%~dp0setup-face-restore-log.txt'"
   echo.
   echo Finished - the full log is in setup-face-restore-log.txt
   echo next to this file. If setup failed, send that file back.
@@ -51,7 +55,12 @@ REM --only-binary: never compile from source. GPU build first so
 REM CodeFormer runs on the RTX card; if no GPU wheel exists for
 REM this Python version, fall back to the CPU build - the tab
 REM still works, just slow.
-face-env\Scripts\python.exe -m pip install --only-binary=:all: onnxruntime-gpu opencv-python-headless numpy
+REM [cuda,cudnn] extras: the plain onnxruntime-gpu wheel does
+REM not bundle CUDA/cuDNN DLLs; without the extras (or a system
+REM CUDA install on PATH) the CUDA provider silently fails to
+REM load and CodeFormer runs on CPU. The extras pull the NVIDIA
+REM runtime wheels; face_restore.py preloads their DLLs.
+face-env\Scripts\python.exe -m pip install --only-binary=:all: "onnxruntime-gpu[cuda,cudnn]" opencv-python-headless numpy
 if %errorlevel% neq 0 (
   echo.
   echo onnxruntime-gpu could not be installed for this Python.
@@ -68,24 +77,25 @@ if %errorlevel% neq 0 (
 
 if not exist models mkdir models
 
-if not exist models\codeformer.onnx (
-  echo Downloading codeformer.onnx - about 360 MB ...
-  curl -L --fail -o models\codeformer.onnx https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/codeformer.onnx
-  if errorlevel 1 (
-    echo Download failed. Check the network and run this file again.
-    del models\codeformer.onnx 2>nul
-    exit /b 1
-  )
-) else (
-  echo models\codeformer.onnx already present, skipping download.
+REM Models download through download_file.py: 8 parallel Range
+REM segments with resume and a printed speed. A single curl
+REM stream measured about 415 kB/s on the target machine while
+REM the same line tested at 723 Mbps; partial segments are kept
+REM on failure so a rerun resumes instead of restarting.
+echo Checking codeformer.onnx - about 360 MB ...
+face-env\Scripts\python.exe download_file.py https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/codeformer.onnx models\codeformer.onnx --size 376951650 --sha256 21710e7ab61c82683576c428e9c1b6fe1ed419586b7b39e394c3449c294b550f
+if errorlevel 1 (
+  echo Download incomplete. Partial segments are kept;
+  echo run this file again to resume where it stopped.
+  exit /b 1
 )
 
 if not exist models\det_10g.onnx (
   echo Downloading buffalo_l.zip for det_10g.onnx ...
-  curl -L --fail -o models\buffalo_l.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+  face-env\Scripts\python.exe download_file.py https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip models\buffalo_l.zip --size 288621354
   if errorlevel 1 (
-    echo Download failed. Check the network and run this file again.
-    del models\buffalo_l.zip 2>nul
+    echo Download incomplete. Partial segments are kept;
+    echo run this file again to resume where it stopped.
     exit /b 1
   )
   echo Extracting det_10g.onnx ...

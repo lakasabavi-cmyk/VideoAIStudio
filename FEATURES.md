@@ -13,10 +13,14 @@ from memory.
   0.50-0.95 (faceFidelity, default 0.65), output defaults to
   `<name>_face48.mp4` next to the source, never overwrites.
 - Stages: (1) rife-ncnn-vulkan x2 fps (24 -> 48) at native
-  size; (2) realesrgan-ncnn-vulkan `-n realesrgan-x4plus -s 2`
-  (480x864 -> 960x1728) — the ncnn binary downscales the x4
-  model output to 2x, deliberately bypassing the model/scale
-  guard that protects the production upscale path;
+  size; (2) realesrgan-ncnn-vulkan `-n realesrgan-x4plus -s 4`
+  then FFmpeg Lanczos-halves the frames to 2x
+  (480x864 -> 1920x3456 -> 960x1728). Running the x4-native
+  model at `-s 2` wrote black frames on Hung's machine
+  21/12/2026 (auto tile and tile 256 alike; the whole
+  RIFE+ESRGAN pass took 27s for 144 frames), so the model
+  always runs at native scale, tile 256, and 2x is reached
+  by downscaling (v0.6.4);
   (3) sidecar `tools/face_restore.py`: SCRFD det_10g detection
   with 5 landmarks, FFHQ-512 alignment, CodeFormer ONNX
   restore, feathered paste-back, no-face frames copied
@@ -34,11 +38,21 @@ from memory.
   seconds per frame. All paths validated up front; cancel
   via the shared cancelActive mechanism; progress stages
   Extract/RIFE/Upscale/Face Restore/Rebuild.
+- Setup downloads (v0.6.1): `tools/download_file.py` fetches
+  the models in 8 parallel Range segments with resume and a
+  printed speed (single-stream curl measured ~415 kB/s on
+  Hung's machine 21/12/2026 against a 723 Mbps line);
+  codeformer.onnx is SHA256-verified. Setup installs
+  `onnxruntime-gpu[cuda,cudnn]` and `face_restore.py` calls
+  `preload_dlls()` — the plain GPU wheel bundles no CUDA/cuDNN
+  and would silently fall back to CPU. Setup progress prints
+  to the window and the log file.
 - Known limits: CodeFormer invents detail (eyeliner, lip
   colour) on very small faces — fidelity 0.65 tested
   21/12/2026, higher fidelity invents less. onnxruntime-gpu
-  wheel availability on Python 3.14 is unverified; the setup
-  script falls back to CPU if the GPU wheel is missing.
+  1.32.0 has a cp314 Windows wheel (seen downloading
+  21/12/2026); whether the CUDA provider loads on Hung's
+  machine is still unverified — check the PROVIDER log line.
   InsightFace pretrained models are non-commercial research
   only — personal use, not for a sold build.
 

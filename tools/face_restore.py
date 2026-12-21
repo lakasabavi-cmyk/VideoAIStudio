@@ -45,8 +45,25 @@ TEMPLATE = np.array([
 FRAME_EXTS = ('.png', '.jpg', '.jpeg')
 
 
+_DLL_PRELOADED = False
+
+
 def make_session(model_path):
     """CUDA first, CPU fallback. Returns (session, provider_name)."""
+    global _DLL_PRELOADED
+    if not _DLL_PRELOADED:
+        _DLL_PRELOADED = True
+        # onnxruntime-gpu wheels do not bundle CUDA/cuDNN; the
+        # [cuda,cudnn] extras install them as NVIDIA pip wheels,
+        # which are not on the Windows DLL search path until
+        # preloaded. Without this the CUDA provider silently
+        # fails to load and everything runs on CPU.
+        preload = getattr(ort, 'preload_dlls', None)
+        if preload is not None:
+            try:
+                preload()
+            except Exception as exc:  # CPU fallback still works
+                print(f'preload_dlls failed: {exc}', flush=True)
     available = ort.get_available_providers()
     providers = []
     if 'CUDAExecutionProvider' in available:

@@ -336,7 +336,7 @@ export interface TtsRequest {
 
 /**
  * Face restore job (Phục hồi mặt tab, v0.6.0): RIFE x2 fps ->
- * Real-ESRGAN -n realesrgan-x4plus -s 2 -> SCRFD + CodeFormer
+ * Real-ESRGAN -n realesrgan-x4plus -s 4, halved to 2x -> SCRFD + CodeFormer
  * ONNX face restore -> FFmpeg rebuild with BT.709 tags.
  */
 export interface FaceRestoreRequest {
